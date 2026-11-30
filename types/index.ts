@@ -13,11 +13,6 @@ export type Waiter = {
   name: string;
 };
 
-export type WaiterTables = Waiter & {
-  from_table: Table;
-  to_table: Table;
-};
-
 /** Referencia anidada de stock tal como la devuelven FoodSerializer/DrinkSerializer. */
 export type StockRef = {
   id: number;
@@ -35,13 +30,12 @@ export type Item = {
   units_per_pack?: number;
 };
 
-export type Table = {
-  number: number;
-};
-
 export type OrderToPlace = {
   waiter?: string;
-  table?: number;
+  customer_id?: string;
+  customer_name?: string;
+  customer_whatsapp?: string;
+  table?: string;
   food?: {
     id: number;
     quantity: number;
@@ -67,12 +61,15 @@ type OrderedDrinks = {
 
 export type Order = {
   id: number;
-  waiter: Waiter;
+  waiter?: Waiter;
   foods: OrderedFood[];
   are_food_ready: boolean;
   drinks: OrderedDrinks[];
   are_drinks_ready: boolean;
-  table: Table;
+  table?: string;
+  customer_id?: string;
+  customer_name?: string;
+  customer_whatsapp?: string;
   last_status: {
     status: OrderStatus;
     created_at: string;
@@ -87,13 +84,22 @@ export enum UserType {
   Waiter = "waiter",
   Cashier = "cashier",
   Chef = "chef",
+  Customer = "customer",
 }
 export const UserTypeByKey: { [index: string]: UserType } = {
   undef: UserType.Undefined,
   waiter: UserType.Waiter,
   cashier: UserType.Cashier,
   chef: UserType.Chef,
+  customer: UserType.Customer,
 };
+
+export enum UserRole {
+  Chef = "chef",
+  Cashier = "cashier",
+  Waiter = "waiter",
+  Manager = "manager",
+}
 
 export type ItemById = { [id: number]: Item };
 export type QuantityByItem = Map<Item, number>;

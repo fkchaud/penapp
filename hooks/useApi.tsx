@@ -22,6 +22,7 @@ export const isStaffRole = (r: string): r is StaffRole =>
 // ---------------------------------------------------------------------------
 export interface GetOrdersParams {
   waiter?: string;
+  customer_id?: string;
   status?: OrderStatus | OrderStatus[];
 }
 
@@ -360,10 +361,12 @@ export const useApi = () => {
 
   const getOrders = async ({
     waiter,
+    customer_id,
     status,
   }: GetOrdersParams = {}): Promise<Order[]> => {
     const params: string[] = [];
     if (waiter) params.push(`waiter=${encodeURIComponent(waiter)}`);
+    if (customer_id) params.push(`customer_id=${encodeURIComponent(customer_id)}`);
     if (status) {
       const s = Array.isArray(status) ? status.join(",") : status;
       params.push(`status=${encodeURIComponent(s)}`);

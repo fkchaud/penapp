@@ -1,14 +1,18 @@
-import { PaymentType, QuantityByItem, Table } from "@/types";
+import {PaymentType, QuantityByItem, UserRole} from "@/types";
 import {Modal, Pressable, Text, View} from "react-native";
 import { Button } from "react-native-paper";
-import { isVoucherTable } from "@/utils/tables";
+import {useContext} from "react";
+import {AuthContext} from "@/app/_layout";
+
+
+const VALID_ROLES_FOR_VOUCHER = [UserRole.Manager, UserRole.Cashier, UserRole.Chef] as const
+
 
 type ConfirmOrderModalProps = {
   modalVisible: boolean;
   setModalVisible: (visible: boolean) => void;
   foodToOrder: QuantityByItem;
   drinksToOrder: QuantityByItem;
-  table: Table | null;
   totalPrice: number;
   paymentMethod: PaymentType | "";
   setPaymentMethod: (paymentMethod: PaymentType) => void;
@@ -20,13 +24,14 @@ export const ConfirmOrderModal = ({
   setModalVisible,
   foodToOrder,
   drinksToOrder,
-  table,
   totalPrice,
   paymentMethod,
   setPaymentMethod,
   onConfirm,
   isLoading,
 }: ConfirmOrderModalProps) => {
+  const authCtx = useContext(AuthContext);
+
   return (
     <Modal
       visible={modalVisible}
@@ -59,7 +64,7 @@ export const ConfirmOrderModal = ({
               {[
                 { id: "CASH", label: "Efectivo" },
                 { id: "TRANSFER", label: "Transferencia" },
-                ...(table && isVoucherTable(table.number)
+                ...(VALID_ROLES_FOR_VOUCHER.includes(authCtx?.actingRole as typeof VALID_ROLES_FOR_VOUCHER[number])
                   ? [{ id: "VOUCHER", label: "Voucher" }]
                   : []),
               ].map((option) => {

@@ -10,8 +10,9 @@ import { PaperProvider, Portal, Snackbar } from "react-native-paper";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 import { Theme } from "@/constants/Colors";
-import { UserType, WaiterTables } from "@/types";
+import {UserType, Waiter} from "@/types";
 import { useApi } from "@/hooks/useApi";
+import { ClientProvider, ClientContext } from "@/contexts/ClientContext";
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -49,15 +50,15 @@ const ROLE_TO_USER_TYPE: Record<string, UserType> = {
 };
 
 export type WaiterContextType = {
-  waiter: WaiterTables;
-  setWaiter: React.Dispatch<React.SetStateAction<WaiterTables>>;
+  waiter: Waiter;
+  setWaiter: React.Dispatch<React.SetStateAction<Waiter>>;
 };
 export const WaiterContext = createContext({});
 const WaiterProvider = ({ children }: { children: React.ReactNode }) => {
-  const [waiter, setWaiter] = useState<WaiterTables>();
+  const [waiter, setWaiter] = useState<Waiter>();
 
-  const isWaiter = (obj: any): obj is WaiterTables =>
-    "name" in obj && "from_table" in obj && "to_table" in obj;
+  const isWaiter = (obj: any): obj is Waiter =>
+    "name" in obj;
 
   useEffect(() => {
     const retrieve = async () => {
@@ -187,6 +188,7 @@ const MyDrawer = () => {
   const auth = useContext(AuthContext);
   const { userType } = useContext(UserTypeContext) as UserTypeContextType;
   const { waiter } = useContext(WaiterContext) as WaiterContextType;
+  const clientCtx = useContext(ClientContext);
   const role = auth?.actingRole ?? "undef";
   const isManager = auth?.user?.role === "manager";
 
@@ -230,10 +232,15 @@ const MyDrawer = () => {
       <Drawer.Screen
         name={"waiter/orders/index"}
         options={{
-          drawerLabel: "Ver pedidos",
-          title: `Pedidos (${waiter ? waiter.name : "Mozos"})`,
+          drawerLabel: clientCtx?.client ? "Mis pedidos" : "Ver pedidos",
+          title: clientCtx?.client
+            ? "Mis pedidos"
+            : `Pedidos (${waiter ? waiter.name : "Mozos"})`,
           drawerItemStyle: {
-            display: show("waiter") && !!waiter ? "flex" : "none",
+            display:
+              (show("waiter") && !!waiter) || !!clientCtx?.client
+                ? "flex"
+                : "none",
           },
         }}
       />
@@ -243,7 +250,10 @@ const MyDrawer = () => {
           drawerLabel: "Tomar pedido",
           title: "Tomar pedido",
           drawerItemStyle: {
-            display: show("waiter") && !!waiter ? "flex" : "none",
+            display:
+              (show("waiter") && !!waiter) || !!clientCtx?.client
+                ? "flex"
+                : "none",
           },
         }}
       />
@@ -326,9 +336,11 @@ function registerInterceptors(logout: () => Promise<void>) {
 export default function RootLayout() {
   return (
     <QueryClientProvider client={queryClient}>
-      <WaiterProvider>
-        <AuthProviderWithInterceptors />
-      </WaiterProvider>
+      <ClientProvider>
+        <WaiterProvider>
+          <AuthProviderWithInterceptors />
+        </WaiterProvider>
+      </ClientProvider>
     </QueryClientProvider>
   );
 }

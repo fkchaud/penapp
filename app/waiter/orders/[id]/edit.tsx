@@ -5,11 +5,9 @@ import { useContext, useEffect, useRef, useState } from "react";
 import {
   Item,
   ItemById,
-  Order,
   OrderToPlace,
   PaymentType,
   QuantityByItem,
-  Table,
 } from "@/types";
 import { ActivityIndicator, Button, PaperProvider } from "react-native-paper";
 import { Theme } from "@/constants/Colors";
@@ -46,7 +44,7 @@ const InternalEditOrder = () => {
     useState<boolean>(false);
   const [cancelModalVisible, setCancelModalVisible] = useState<boolean>(false);
 
-  const [currentTable, setCurrentTable] = useState<Table | null>(null);
+  const [currentTable, setCurrentTable] = useState<string>("");
   const [totalPrice, setTotalPrice] = useState(0);
   const [comment, setComment] = useState("");
   const [paymentMethod, setPaymentMethod] = useState<PaymentType | "">("");
@@ -207,7 +205,7 @@ const InternalEditOrder = () => {
     setDrinksToOrder(newDrinksToOrder);
 
     setComment(order.comment);
-    setCurrentTable(order.table);
+    setCurrentTable(order.table ?? "");
     setPaymentMethod(order.payment_type);
   }, [order, foodsData, drinksData]);
 
@@ -218,7 +216,7 @@ const InternalEditOrder = () => {
     }
     return {
       waiter: waiter.name,
-      table: currentTable?.number,
+      table: currentTable,
       food: [...foodToOrder.entries()].map(([food, quantity]) => ({
         id: food.id,
         quantity,
@@ -244,7 +242,6 @@ const InternalEditOrder = () => {
         setModalVisible={setConfirmModalVisible}
         foodToOrder={foodToOrder}
         drinksToOrder={drinksToOrder}
-        table={currentTable}
         totalPrice={totalPrice}
         paymentMethod={paymentMethod}
         setPaymentMethod={setPaymentMethod}
@@ -295,9 +292,7 @@ const InternalEditOrder = () => {
         }}
       >
         <TableTopBar
-          currentTable={currentTable}
           setCurrentTable={setCurrentTable}
-          autoCurrentTable={false}
         />
         <FoodPicker
           foods={Object.values(foods)}

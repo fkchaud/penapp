@@ -3,7 +3,8 @@ import { Text, View, ViewStyle } from "react-native";
 
 import { Order, OrderStatus, PaymentType } from "@/types";
 import "@/css/global.css";
-import { getTableShowable } from "@/utils/tables";
+import {useContext} from "react";
+import {ClientContext} from "@/contexts/ClientContext";
 
 export const PaymentMethodLabel: Record<PaymentType, string> = {
   CASH: "Efectivo",
@@ -82,6 +83,7 @@ export const OrderCard = ({
 }) => {
   if (!order) return null;
 
+  const clientCtx = useContext(ClientContext);
   const statusLabel = StatusLabels[order.last_status.status];
   const paymentMethodIcon = PaymentMethodIcon[order.payment_type];
 
@@ -100,14 +102,21 @@ export const OrderCard = ({
           <Text className={"font-bold"}>#{order.id}</Text>
         </View>
         <View className={"py-0.5 px-1 flex-1 items-center bg-yellow-800/30"}>
-          {order.waiter && <Text>{order.waiter.name}</Text>}
+          {order.customer_name
+            ? <Text>{order.customer_name}</Text>
+            : order.waiter && <Text>{order.waiter.name}</Text>}
         </View>
         <View
           className={
-            "py-0.5 px-1 border-l border-l-yellow-800/5 bg-yellow-800/40"
+            "flex-row py-0.5 px-1 border-l border-l-yellow-800/5 bg-yellow-800/40"
           }
         >
-          {order.table && <Text>{getTableShowable(order.table.number)}</Text>}
+          {order.table && <Icon
+            size={18}
+            source={"table-furniture"}
+            color="black"
+            />}
+          {order.table && <Text>{order.table}</Text>}
         </View>
       </View>
       <View className={"flex-1"}>
@@ -160,6 +169,9 @@ export const OrderCard = ({
           </View>
         </View>
       </View>
+      {clientCtx?.client && order.last_status.status === "PLACED" && <View>
+        <Text>Acercate a pagar a la caja</Text>
+      </View>}
     </View>
   );
 };

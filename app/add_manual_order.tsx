@@ -13,12 +13,11 @@ import {
   OrderToPlace,
   PaymentType,
   QuantityByItem,
-  Table,
   UserType,
 } from "@/types";
 import { View } from "react-native";
 import type { TextInputInstance } from "react-native";
-import { PaperProvider } from "react-native-paper";
+import {PaperProvider, TextInput} from "react-native-paper";
 import { Theme } from "@/constants/Colors";
 import { ConfirmOrderModal } from "@/components/OrderTaking/ConfirmOrderModal";
 import { Href, router } from "expo-router";
@@ -36,7 +35,8 @@ const InternalAddManualOrder = ({ reset }: { reset: () => void }) => {
   const isFocused = useIsFocused();
   const { getDrinks, getFoods, placeOrder } = useApi();
 
-  const [currentTable, setCurrentTable] = useState<Table | null>(null);
+  const [customerName, setCustomerName] = useState<string>("");
+  const [currentTable, setCurrentTable] = useState<string>("");
   const [totalPrice, setTotalPrice] = useState(0);
   const [comment, setComment] = useState("");
   const commentInputRef = useRef<TextInputInstance>(null);
@@ -119,6 +119,7 @@ const InternalAddManualOrder = ({ reset }: { reset: () => void }) => {
     }
 
     const otp: OrderToPlace = {
+      customer_name: customerName,
       food: [...foodToOrder.entries()].map(([food, quantity]) => ({
         id: food.id,
         quantity,
@@ -131,7 +132,7 @@ const InternalAddManualOrder = ({ reset }: { reset: () => void }) => {
       comment: comment,
       user_type: userType,
     };
-    if (currentTable) otp.table = currentTable.number;
+    if (currentTable) otp.table = currentTable;
     return otp;
   };
 
@@ -185,7 +186,6 @@ const InternalAddManualOrder = ({ reset }: { reset: () => void }) => {
         setModalVisible={setModalVisible}
         foodToOrder={foodToOrder}
         drinksToOrder={drinksToOrder}
-        table={currentTable}
         totalPrice={totalPrice}
         paymentMethod={paymentMethod}
         setPaymentMethod={setPaymentMethod}
@@ -200,11 +200,17 @@ const InternalAddManualOrder = ({ reset }: { reset: () => void }) => {
         }}
       >
         <TableTopBar
-          currentTable={currentTable}
           setCurrentTable={setCurrentTable}
-          autoCurrentTable={false}
-          forceAllTables={true}
         />
+        <View style={{ paddingHorizontal: 8, paddingTop: 4 }}>
+          <TextInput
+            mode="outlined"
+            label="A nombre de..."
+            value={customerName}
+            onChangeText={setCustomerName}
+            style={{ marginBottom: 8 }}
+          />
+        </View>
         <FoodPicker
           foods={Object.values(foods)}
           drinks={Object.values(drinks)}
@@ -221,7 +227,7 @@ const InternalAddManualOrder = ({ reset }: { reset: () => void }) => {
           cancelText={"Limpiar"}
           onCancel={reset}
           onContinue={() => setModalVisible(true)}
-          isEnabled={totalPrice > 0 && !!currentTable}
+          isEnabled={totalPrice > 0}
         />
       </View>
     </PaperProvider>

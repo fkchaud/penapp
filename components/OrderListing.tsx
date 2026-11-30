@@ -9,11 +9,12 @@ import {
 import { ActivityIndicator, Button, Icon } from "react-native-paper";
 import OrderMasonry from "@/components/OrderMasonry";
 import { Order, OrderStatus } from "@/types";
-import React, { useEffect, useState } from "react";
+import React, {useContext, useEffect, useState} from "react";
 import { GetOrdersParams, useApi } from "@/hooks/useApi";
 import { useIsFocused } from "expo-router";
 import { OrderCard } from "@/components/OrderCard";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import {ClientContext} from "@/contexts/ClientContext";
 
 export type OrderActionsBuilder = (
   order: Order | null,
@@ -36,6 +37,7 @@ export const OrderListing = ({
 }: OrderListingProps) => {
   const isFocused = useIsFocused();
   const queryClient = useQueryClient();
+  const clientCtx = useContext(ClientContext);
   const { width } = useWindowDimensions();
 
   const { getOrders } = useApi();

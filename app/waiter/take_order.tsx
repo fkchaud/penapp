@@ -1,7 +1,8 @@
 import { useContext, useEffect, useRef, useState } from "react";
 import { View } from "react-native";
 import type { TextInputInstance } from "react-native";
-import { PaperProvider } from "react-native-paper";
+import { PaperProvider, TextInput } from "react-native-paper";
+import { ClientContext } from "@/contexts/ClientContext";
 import { useIsFocused } from "expo-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
@@ -12,7 +13,7 @@ import {
   OrderToPlace,
   PaymentType,
   QuantityByItem,
-  Table,
+  UserType,
 } from "@/types";
 import { Theme } from "@/constants/Colors";
 import {
@@ -35,6 +36,7 @@ const InternalTakeOrder = ({ reset }: { reset: () => void }) => {
   const router = useRouter();
   const { userType } = useContext(UserTypeContext) as UserTypeContextType;
   const { waiter } = useContext(WaiterContext) as WaiterContextType;
+  const { client } = useContext(ClientContext) as any;
   const { setAlertMessage, setOnDismiss } = useContext(
     AlertContext,
   ) as AlertContextType;
@@ -50,26 +52,39 @@ const InternalTakeOrder = ({ reset }: { reset: () => void }) => {
     return () => invalidateQueries();
   }, [isFocused]);
 
-  // Guard: redirect if no waiter is selected when screen is focused
+  // Guard: redirect if no waiter/client when screen is focused
   useEffect(() => {
     if (!isFocused) return;
 
     // Give a small delay to allow AsyncStorage to load waiter
     const timeoutId = setTimeout(() => {
-      if (!waiter) {
+      if (!waiter && !client) {
         router.replace("/");
       }
     }, 100);
 
     return () => clearTimeout(timeoutId);
-  }, [isFocused, waiter, router]);
+  }, [isFocused, waiter, client, router]);
 
-  const [currentTable, setCurrentTable] = useState<Table | null>(null);
+  const [currentTable, setCurrentTable] = useState<string>("");
+  const [customerName, setCustomerName] = useState<string>("");
   const [totalPrice, setTotalPrice] = useState(0);
   const [comment, setComment] = useState("");
   const commentInputRef = useRef<TextInputInstance>(null);
 
   const { idemKey, regenerateKey } = useIdemKey();
+
+  useEffect(() => {
+    if (client?.table && !currentTable) {
+      setCurrentTable(client.table);
+    }
+  }, [client, currentTable]);
+
+  useEffect(() => {
+    if (client && !customerName) {
+      setCustomerName(client.name);
+    }
+  }, [client, customerName]);
 
   useEffect(() => {
     regenerateKey();
@@ -112,8 +127,15 @@ const InternalTakeOrder = ({ reset }: { reset: () => void }) => {
       placeOrder(order, { "Idempotency-Key": idemKey.current || "" }),
     onSuccess: (response) => {
       invalidateQueries();
-      setOnDismiss(() => router.navigate("/waiter/orders"));
-      setAlertMessage(`Comanda enviada: #${response.orderId}`);
+      if (client) {
+        setOnDismiss(() => router.navigate("/waiter/orders"));
+        setAlertMessage(
+          `Pedido #${response.orderId} realizado. Acercate a pagar a la caja.`,
+        );
+      } else {
+        setOnDismiss(() => router.navigate("/waiter/orders"));
+        setAlertMessage(`Comanda enviada: #${response.orderId}`);
+      }
       regenerateKey();
       reset();
     },
@@ -132,12 +154,11 @@ const InternalTakeOrder = ({ reset }: { reset: () => void }) => {
       console.error("Empty payment method");
       throw Error("Empty payment method");
     }
-    if (!waiter) {
-      throw Error("No waiter selected");
-    }
     return {
-      waiter: waiter.name,
-      table: currentTable?.number,
+      customer_id: client ? client.clientId : undefined,
+      customer_name: client ? customerName.trim() || client.name : undefined,
+      customer_whatsapp: client ? client.whatsapp : undefined,
+      table: currentTable,
       food: [...foodToOrder.entries()].map(([food, quantity]) => ({
         id: food.id,
         quantity,
@@ -148,7 +169,7 @@ const InternalTakeOrder = ({ reset }: { reset: () => void }) => {
       })),
       payment_type: paymentMethod,
       comment: comment,
-      user_type: userType,
+      user_type: client ? UserType.Customer : userType,
     };
   };
 
@@ -202,7 +223,6 @@ const InternalTakeOrder = ({ reset }: { reset: () => void }) => {
         setModalVisible={setModalVisible}
         foodToOrder={foodToOrder}
         drinksToOrder={drinksToOrder}
-        table={currentTable}
         totalPrice={totalPrice}
         paymentMethod={paymentMethod}
         setPaymentMethod={setPaymentMethod}
@@ -217,9 +237,17 @@ const InternalTakeOrder = ({ reset }: { reset: () => void }) => {
         }}
       >
         <TableTopBar
-          currentTable={currentTable}
           setCurrentTable={setCurrentTable}
         />
+        <View style={{ paddingHorizontal: 8, paddingTop: 4 }}>
+          <TextInput
+            mode="outlined"
+            label="A nombre de..."
+            value={customerName}
+            onChangeText={setCustomerName}
+            style={{ marginBottom: 8 }}
+          />
+        </View>
         <FoodPicker
           foods={Object.values(foods)}
           drinks={Object.values(drinks)}
@@ -236,7 +264,7 @@ const InternalTakeOrder = ({ reset }: { reset: () => void }) => {
           cancelText={"Limpiar"}
           onCancel={reset}
           onContinue={() => setModalVisible(true)}
-          isEnabled={totalPrice > 0 && !!currentTable}
+          isEnabled={totalPrice > 0}
         />
       </View>
     </PaperProvider>

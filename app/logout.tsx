@@ -1,14 +1,16 @@
 import React, { useContext, useEffect } from "react";
 import { SafeAreaView, Text, View } from "react-native";
 import { AuthContext } from "@/app/_layout";
+import { ClientContext } from "@/contexts/ClientContext";
 import { useRouter } from "expo-router";
 
 export default function Logout() {
   const auth = useContext(AuthContext);
+  const clientCtx = useContext(ClientContext);
   const router = useRouter();
   useEffect(() => {
     (async () => {
-      await auth?.logout();
+      await Promise.allSettled([ auth?.logout() , clientCtx?.clearClient() ]);
       router.replace("/");
     })();
   }, []);

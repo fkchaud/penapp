@@ -3,6 +3,7 @@ import { Button } from "react-native-paper";
 import { useRouter } from "expo-router";
 
 import { WaiterContext, WaiterContextType } from "@/app/_layout";
+import { ClientContext } from "@/contexts/ClientContext";
 import { OrderListing } from "@/components/OrderListing";
 import { useApi } from "@/hooks/useApi";
 import { Order, OrderStatus } from "@/types";
@@ -63,6 +64,7 @@ const Orders = () => {
   const router = useRouter();
 
   const { waiter } = useContext(WaiterContext) as WaiterContextType;
+  const clientCtx = useContext(ClientContext);
 
   const getActions = (
     order: Order | null,
@@ -121,7 +123,7 @@ const Orders = () => {
           Tomar pedido
         </Button>
       }
-      orderActionsBuilder={getActions}
+      orderActionsBuilder={clientCtx?.client ? () => [] : getActions}
       activeOrderStatuses={[
         "PLACED",
         "ACCEPTED",
@@ -130,7 +132,13 @@ const Orders = () => {
         "PICKED_UP",
       ]}
       inactiveOrderStatuses={["REJECTED", "DELIVERED", "CANCELED"]}
-      getOrderParams={waiter ? { waiter: waiter.name } : undefined}
+      getOrderParams={
+        waiter
+          ? { waiter: waiter.name }
+          : clientCtx?.client
+            ? { customer_id: clientCtx.client.clientId }
+            : undefined
+      }
     />
   );
 };
