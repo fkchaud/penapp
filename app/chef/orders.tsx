@@ -56,6 +56,16 @@ const ChefOrders = () => {
 
     const actions: ReactNode[] = [];
 
+    if (order.last_status.status == "ACCEPTED") {
+      actions.push(
+        <ActionButton
+          key="start-preparing"
+          text="Iniciar preparación"
+          apiParams={{orderId: order.id, orderStatus: "PREPARING"}}
+          onFinishAction={() => onActionRefresh(order)}
+        />
+      );
+    }
     if (
       order.last_status.status == "ACCEPTED" ||
       order.last_status.status == "PREPARING"
@@ -93,7 +103,7 @@ const ChefOrders = () => {
       actions.push(
         <ActionButton
           key={"picked-up"}
-          text={"Retirado por el mozo"}
+          text={"Retirado"}
           apiParams={{
             orderId: order.id,
             orderStatus: "PICKED_UP",

@@ -1,7 +1,9 @@
 import React, { useContext } from "react";
-import { SafeAreaView, ScrollView, Text, View } from "react-native";
-import { Button } from "react-native-paper";
+import { ScrollView, Text, View } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
+import { Button } from "react-native-paper";
+
 import { AuthContext } from "@/app/_layout";
 
 const ADMIN_SECTIONS = [
@@ -47,6 +49,13 @@ export default function AdminIndex() {
             {s.label}
           </Button>
         ))}
+        <Button
+          mode="contained"
+          onPress={() => router.push("/display" as any)}
+          style={{ marginTop: 8, marginBottom: 8 }}
+        >
+          Abrir pantalla TV (monitor)
+        </Button>
       </ScrollView>
     </SafeAreaView>
   );

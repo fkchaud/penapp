@@ -282,6 +282,14 @@ const MyDrawer = () => {
         options={{ drawerItemStyle: { display: "none" }, title: "Carga de bebidas" }}
       />
       <Drawer.Screen
+        name={"display"}
+        options={{
+          title: "Pantalla TV",
+          headerShown: false,
+          drawerItemStyle: { display: isManager ? "flex" : "none" },
+        }}
+      />
+      <Drawer.Screen
         name={"logout"}
         options={{ drawerLabel: "Cerrar sesión", title: "Salir" }}
       />

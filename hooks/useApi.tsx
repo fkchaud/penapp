@@ -5,8 +5,7 @@ import {
   OrderStatus,
   OrderToPlace,
   StockRef,
-  WaiterTables,
-  Table,
+  Waiter,
 } from "@/types";
 
 // ---------------------------------------------------------------------------
@@ -347,11 +346,8 @@ export const useApi = () => {
     }
   };
 
-  const getTables = async (): Promise<Table[]> =>
-    getAny<Table[]>(serviceUrl + "tables/");
-
-  const getWaiters = async (): Promise<WaiterTables[]> =>
-    getAny<WaiterTables[]>(serviceUrl + "waiters/");
+  const getWaiters = async (): Promise<Waiter[]> =>
+    getAny<Waiter[]>(serviceUrl + "waiters/");
 
   const getFoods = async (): Promise<Item[]> =>
     getAny<Item[]>(serviceUrl + "foods/");
@@ -445,13 +441,11 @@ export const useApi = () => {
 
   const updateWaiter = async ({
     name,
-    from_table,
-    to_table,
-  }: WaiterTables): Promise<WaiterTables | undefined> => {
+  }: Waiter): Promise<Waiter | undefined> => {
     const url = serviceUrl + `waiters/${name}/`;
 
     try {
-      const response = await axios.patch(url, { name, from_table, to_table });
+      const response = await axios.patch(url, { name });
       // 208 (sin cambios) responde cuerpo vacío → undefined
       return response.data || undefined;
     } catch (error) {
@@ -475,7 +469,6 @@ export const useApi = () => {
     deleteDrink,
     bulkDrinks,
     login,
-    getTables,
     getWaiters,
     getFoods,
     getDrinks,

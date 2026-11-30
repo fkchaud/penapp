@@ -28,6 +28,7 @@ The app is a thin client: every route reads/writes through `penapp/hooks/useApi`
 | Path | File | Default export |
 | --- | --- | --- |
 | `/` | `index.tsx` | `Index` |
+| `/display` | `display.tsx` | `DisplayScreen` |
 | `/add_manual_order` | `add_manual_order.tsx` | `AddManualOrder` |
 | `/cashier/orders` | `cashier/orders.tsx` | `CashierOrders` |
 | `/chef/orders` | `chef/orders.tsx` | `ChefOrders` |
@@ -58,6 +59,7 @@ The app is a thin client: every route reads/writes through `penapp/hooks/useApi`
 | Screen | Label | Visibility |
 | --- | --- | --- |
 | `index` | Inicio | always |
+| `display` | Display (TV) | hidden (`display: "none"`) |
 | `cashier/orders` | Ver pedidos | `userType == UserType.Cashier` |
 | `add_manual_order` | Agregar pedido | `userType` is Cashier or Chef |
 | `chef/orders` | Ver pedidos | `userType == UserType.Chef` |
