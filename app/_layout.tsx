@@ -229,6 +229,8 @@ const MyDrawer = () => {
         options={{
           drawerLabel: "Inicio",
           title: "PeñApp",
+          headerShown: true,
+          headerTransparent: false,
         }}
       />
       <Drawer.Screen

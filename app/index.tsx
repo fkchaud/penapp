@@ -113,8 +113,8 @@ const Index = () => {
 
   if (auth?.loading || clientCtx.loading) {
     return (
-      <SafeAreaView>
-        <View style={{ flex: 1, justifyContent: "center", alignItems: "center" }}>
+      <SafeAreaView className={"flex-1"}>
+        <View className={"flex-1 items-center justify-center"}>
           <Text>Cargando...</Text>
         </View>
       </SafeAreaView>
@@ -125,32 +125,28 @@ const Index = () => {
 
   return (
     <StrictMode>
-      <SafeAreaView className={"flex"}>
-        <View className={"flex"} style={{ padding: 16 }}>
-          <Text style={{ fontSize: 22, fontWeight: "bold", marginBottom: 12 }}>
-            PeñApp
-          </Text>
+      <SafeAreaView className={"flex-1"} edges={["bottom", "left", "right"]}>
+        <View className={"flex-1 p-4"}>
+          <Text className={"mb-3 text-[22px] font-bold"}>PeñApp</Text>
 
           {/* Cliente */}
-          <View>
-            <Text style={{ fontSize: 18, fontWeight: "bold", marginBottom: 8 }}>
-              Soy cliente
-            </Text>
+          <View className={"shrink-0"}>
+            <Text className={"mb-2 text-lg font-bold"}>Soy cliente</Text>
             <TextInput
               mode="outlined"
               label="Tu nombre"
               value={clientName}
               onChangeText={setClientName}
-              style={{ marginBottom: 8 }}
+              className={"mb-2"}
             />
-            <Text style={{ marginBottom: 4 }}>Mesa (opcional):</Text>
-            <View style={{ flexDirection: "row", flexWrap: "wrap", marginBottom: 8 }}>
+            <Text className={"mb-1"}>Mesa (opcional):</Text>
+            <View className={"mb-2"}>
               <TextInput
                 mode="outlined"
                 label="Mesa:"
                 value={clientTable}
                 onChangeText={setClientTable}
-                style={{ marginBottom: 4 }}
+                className={"mb-1"}
               />
             </View>
             <TextInput
@@ -159,7 +155,7 @@ const Index = () => {
               value={clientWhatsapp}
               onChangeText={setClientWhatsapp}
               keyboardType="phone-pad"
-              style={{ marginBottom: 8 }}
+              className={"mb-2"}
             />
             {clientError ? (
               <HelperText type="error" visible>
@@ -169,42 +165,42 @@ const Index = () => {
             <Button
               mode="contained"
               onPress={handleClientEnter}
-              style={{ marginBottom: 16 }}
+              className={"mb-4"}
             >
               Entrar como cliente
             </Button>
           </View>
 
-          <hr/>
+          <View className={"my-4 h-px bg-gray-300"} />
 
           {/* Staff */}
-          <View className={"flex-1 flex"}>
-            <Text style={{ fontSize: 18, fontWeight: "bold", marginBottom: 8 }}>
-              Soy staff
-            </Text>
-            <Text style={{ marginBottom: 8 }}>Seleccioná tu nombre:</Text>
-            <ScrollView className={"flex-1"} style={{ marginBottom: 12 }}>
+          <View className={"flex-1"}>
+            <Text className={"mb-2 text-lg font-bold"}>Soy staff</Text>
+            <Text className={"mb-2"}>Seleccioná tu nombre:</Text>
+            <ScrollView className={"mb-3 flex-1"}>
               {staff.map((s) => (
                 <Button
                   key={s.name}
                   mode={selected === s.name ? "contained" : "outlined"}
                   onPress={() => setSelected(s.name)}
-                  style={{ marginBottom: 4 }}
+                  className={"mb-1"}
                 >
                   {s.name} ({s.role})
                 </Button>
               ))}
+
             </ScrollView>
-            <TextInput
-              mode="outlined"
-              label="PIN"
-              value={pin}
-              onChangeText={setPin}
-              secureTextEntry
-              keyboardType="numeric"
-              maxLength={8}
-              style={{ marginBottom: 12 }}
-            />
+            <View className={"mb-3"}>
+              <TextInput
+                mode="outlined"
+                label="PIN"
+                value={pin}
+                onChangeText={setPin}
+                secureTextEntry
+                keyboardType="numeric"
+                maxLength={8}
+              />
+            </View>
             {error ? (
               <HelperText type="error" visible>
                 {error}

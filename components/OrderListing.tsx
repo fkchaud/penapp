@@ -131,33 +131,38 @@ export const OrderListing = ({
         Actualizar
       </Button>
       <View className={"flex-1"}>
-        <OrderMasonry
-          orders={activeOrders()}
-          onPressCard={(order) => setCurrentOrderId(order.id)}
-          onRefresh={invalidateOrders}
-        />
-      </View>
-      {inactiveOrders().length > 0 && (
-        <View
-          className={`border-t border-t-black/50 ${hideInactive ? "" : "flex-1"}`}
-        >
-          <TouchableOpacity
-            onPress={() => setHideInactive(!hideInactive)}
-            className={"flex-row justify-center items-center"}
-          >
-            <Icon size={32} source={arrowIcon} />
-            <Text className={"font-bold text-xl my-4"}> Pasadas: </Text>
-            <Icon size={32} source={arrowIcon} />
-          </TouchableOpacity>
+        <View className={"flex-1"}>
           <OrderMasonry
-            orders={inactiveOrders()}
+            orders={activeOrders()}
             onPressCard={(order) => setCurrentOrderId(order.id)}
             onRefresh={invalidateOrders}
-            inactive={true}
-            className={`${hideInactive ? "hidden" : ""}`}
+            className={"flex-1"}
           />
         </View>
-      )}
+        {inactiveOrders().length > 0 && (
+          <View
+            className={`border-t border-t-black/50 ${hideInactive ? "" : "flex-1"}`}
+          >
+            <TouchableOpacity
+              onPress={() => setHideInactive(!hideInactive)}
+              className={"flex-row justify-center items-center"}
+            >
+              <Icon size={32} source={arrowIcon} />
+              <Text className={"font-bold text-xl my-4"}> Pasadas: </Text>
+              <Icon size={32} source={arrowIcon} />
+            </TouchableOpacity>
+            {!hideInactive && (
+              <OrderMasonry
+                orders={inactiveOrders()}
+                onPressCard={(order) => setCurrentOrderId(order.id)}
+                onRefresh={invalidateOrders}
+                inactive={true}
+                className={"flex-1"}
+              />
+            )}
+          </View>
+        )}
+      </View>
     </View>
   );
 };

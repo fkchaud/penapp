@@ -38,6 +38,7 @@ const OrderMasonry = ({
 
   return (
     <FlashList
+      className={className}
       style={{ ...style }}
       masonry
       numColumns={Math.floor(screenWidth / maxWidth)}
