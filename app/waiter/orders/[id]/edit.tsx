@@ -9,7 +9,7 @@ import {
   PaymentType,
   QuantityByItem,
 } from "@/types";
-import { ActivityIndicator, Button, PaperProvider } from "react-native-paper";
+import {ActivityIndicator, Button, PaperProvider, TextInput} from "react-native-paper";
 import { Theme } from "@/constants/Colors";
 import { Modal, Text, View } from "react-native";
 import type { TextInputInstance } from "react-native";
@@ -44,6 +44,7 @@ const InternalEditOrder = () => {
     useState<boolean>(false);
   const [cancelModalVisible, setCancelModalVisible] = useState<boolean>(false);
 
+  const [customerName, setCustomerName] = useState<string>("");
   const [currentTable, setCurrentTable] = useState<string>("");
   const [totalPrice, setTotalPrice] = useState(0);
   const [comment, setComment] = useState("");
@@ -294,6 +295,16 @@ const InternalEditOrder = () => {
         <TableTopBar
           setCurrentTable={setCurrentTable}
         />
+        <View style={{ paddingHorizontal: 8, paddingTop: 4 }}>
+          <TextInput
+            mode="outlined"
+            label="A nombre de..."
+            value={customerName}
+            onChangeText={setCustomerName}
+            style={{ marginBottom: 8 }}
+            error={!customerName}
+          />
+        </View>
         <FoodPicker
           foods={Object.values(foods)}
           drinks={Object.values(drinks)}
@@ -310,7 +321,7 @@ const InternalEditOrder = () => {
           cancelText={"Anular"}
           onCancel={() => setCancelModalVisible(true)}
           onContinue={() => setConfirmModalVisible(true)}
-          isEnabled={totalPrice > 0 && !!currentTable}
+          isEnabled={totalPrice > 0 && !!customerName}
         />
       </View>
     </PaperProvider>

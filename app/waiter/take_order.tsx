@@ -80,11 +80,16 @@ const InternalTakeOrder = ({ reset }: { reset: () => void }) => {
     }
   }, [client, currentTable]);
 
+  const [initializedName, setInitializedName] = useState(false)
   useEffect(() => {
-    if (client && !customerName) {
+    if (client && !customerName && !initializedName) {
       setCustomerName(client.name);
+      setInitializedName(true);
     }
   }, [client, customerName]);
+  useEffect(() => {
+    if (!isFocused) setInitializedName(false);
+  }, [isFocused])
 
   useEffect(() => {
     regenerateKey();
@@ -246,6 +251,7 @@ const InternalTakeOrder = ({ reset }: { reset: () => void }) => {
             value={customerName}
             onChangeText={setCustomerName}
             style={{ marginBottom: 8 }}
+            error={!customerName}
           />
         </View>
         <FoodPicker
@@ -264,7 +270,7 @@ const InternalTakeOrder = ({ reset }: { reset: () => void }) => {
           cancelText={"Limpiar"}
           onCancel={reset}
           onContinue={() => setModalVisible(true)}
-          isEnabled={totalPrice > 0}
+          isEnabled={totalPrice > 0 && !!customerName}
         />
       </View>
     </PaperProvider>
