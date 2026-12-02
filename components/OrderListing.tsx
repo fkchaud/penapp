@@ -9,12 +9,11 @@ import {
 import { ActivityIndicator, Button, Icon } from "react-native-paper";
 import OrderMasonry from "@/components/OrderMasonry";
 import { Order, OrderStatus } from "@/types";
-import React, {useContext, useEffect, useState} from "react";
+import React, {useEffect, useState} from "react";
 import { GetOrdersParams, useApi } from "@/hooks/useApi";
 import { useIsFocused } from "expo-router";
 import { OrderCard } from "@/components/OrderCard";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import {ClientContext} from "@/contexts/ClientContext";
 
 export type OrderActionsBuilder = (
   order: Order | null,
@@ -37,7 +36,6 @@ export const OrderListing = ({
 }: OrderListingProps) => {
   const isFocused = useIsFocused();
   const queryClient = useQueryClient();
-  const clientCtx = useContext(ClientContext);
   const { width } = useWindowDimensions();
 
   const { getOrders } = useApi();
@@ -52,21 +50,16 @@ export const OrderListing = ({
     queryClient.invalidateQueries({ queryKey: ["orders"] });
 
   const [hideInactive, setHideInactive] = useState(true);
-  const [currentOrder, setCurrentOrder] = useState<Order | null>(null);
+  // Guardamos sólo el id: el objeto se deriva del query en cada render, así el
+  // modal sigue los cambios del polling sin un effect que haga setState.
+  const [currentOrderId, setCurrentOrderId] = useState<Order["id"] | null>(null);
+  const currentOrder =
+    orders?.find((order) => order.id === currentOrderId) ?? null;
 
   useEffect(() => {
     if (!isFocused) return;
     invalidateOrders();
   }, [isFocused]);
-
-  useEffect(() => {
-    if (!isFocused) return;
-    if (!orders || orders.length === 0) return;
-    if (!currentOrder) return;
-
-    const curOrd = orders.find((o) => o.id == currentOrder.id);
-    if (curOrd) setCurrentOrder(curOrd);
-  }, [orders, isFocused]);
 
   const arrowIcon = hideInactive ? "chevron-up" : "chevron-down";
 
@@ -81,7 +74,7 @@ export const OrderListing = ({
   const inactiveOrders = () => filterOrders(inactiveOrderStatuses);
 
   const onActionClose = () => {
-    setCurrentOrder(null);
+    setCurrentOrderId(null);
     invalidateOrders();
   };
   const onActionRefresh = () => {
@@ -98,13 +91,13 @@ export const OrderListing = ({
     <View className={"flex-1"}>
       <Modal
         visible={!!currentOrder && isFocused}
-        onDismiss={() => setCurrentOrder(null)}
-        onRequestClose={() => setCurrentOrder(null)}
+        onDismiss={() => setCurrentOrderId(null)}
+        onRequestClose={() => setCurrentOrderId(null)}
         transparent={true}
         animationType={"none"}
       >
         <Pressable
-          onPress={() => setCurrentOrder(null)}
+          onPress={() => setCurrentOrderId(null)}
           className={
             "w-full h-full justify-center items-center bg-black/25 cursor-default"
           }
@@ -119,7 +112,7 @@ export const OrderListing = ({
             >
               <Pressable
                 className={"self-end items-center bg-white/25 w-4"}
-                onPress={() => setCurrentOrder(null)}
+                onPress={() => setCurrentOrderId(null)}
               >
                 <Text className={"text-center"}>X</Text>
               </Pressable>
@@ -140,7 +133,7 @@ export const OrderListing = ({
       <View className={"flex-1"}>
         <OrderMasonry
           orders={activeOrders()}
-          onPressCard={setCurrentOrder}
+          onPressCard={(order) => setCurrentOrderId(order.id)}
           onRefresh={invalidateOrders}
         />
       </View>
@@ -158,7 +151,7 @@ export const OrderListing = ({
           </TouchableOpacity>
           <OrderMasonry
             orders={inactiveOrders()}
-            onPressCard={setCurrentOrder}
+            onPressCard={(order) => setCurrentOrderId(order.id)}
             onRefresh={invalidateOrders}
             inactive={true}
             className={`${hideInactive ? "hidden" : ""}`}

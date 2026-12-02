@@ -70,7 +70,7 @@ const CashierOrders = () => {
     return [
       <ActionButton
         key={"approve"}
-        text={"Aprobar"}
+        text={"Aprobar pago"}
         order={order}
         targetStatus={"ACCEPTED"}
         onFinishAction={onActionClose}

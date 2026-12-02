@@ -17,7 +17,7 @@ Parent: [app](../README.md)
 ### Route
 
 - `/chef/orders` — `orders.tsx`.
-- Drawer entry `chef/orders`, label "Ver pedidos", title "Pedidos (Cocina)", `display: userType == UserType.Chef ? "flex" : "none"` (see [app](../README.md)).
+- Drawer entry `chef/orders`, label "Ver pedidos (Cocina)", title "Pedidos (Cocina)", visible con `show("chef")` (rol de token, o manager) (see [app](../README.md)).
 
 ### Module exports (`orders.tsx`)
 

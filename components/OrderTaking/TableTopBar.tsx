@@ -1,29 +1,19 @@
-import { useContext, useEffect, useState } from "react";
-import { useIsFocused } from "expo-router";
 import { Text, View } from "react-native";
+import { TextInput } from "react-native-paper";
 import { TopBar } from "@/components/TopBar";
-import {ClientContext} from "@/contexts/ClientContext";
-import {TextInput} from "react-native-paper";
 
+/**
+ * Barra de mesa controlada: no conoce el contexto del cliente ni el foco de
+ * la pantalla. El valor y el setter los provee `useOrderForm`.
+ */
 type TableTopBarProps = {
+  currentTable: string;
   setCurrentTable: (table: string) => void;
 };
 export const TableTopBar = ({
+  currentTable,
   setCurrentTable,
 }: TableTopBarProps) => {
-  const isFocused = useIsFocused();
-  const clientCtx = useContext(ClientContext);
-  const [table, setTable] = useState<string>("");
-
-  useEffect(() => {
-    if (!table && clientCtx?.client?.table)
-      setTable(clientCtx.client.table)
-  }, [isFocused, clientCtx?.client]);
-
-  useEffect(() => {
-    setCurrentTable(table);
-  }, [table]);
-
   return (
     <TopBar>
       <View className={"flex-row items-center"}>
@@ -32,8 +22,8 @@ export const TableTopBar = ({
       <TextInput
         mode="outlined"
         label="Mesa:"
-        value={table}
-        onChangeText={setTable}
+        value={currentTable}
+        onChangeText={setCurrentTable}
         style={{ marginBottom: 8 }}
       />
     </TopBar>

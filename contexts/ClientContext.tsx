@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useEffect, useState } from "react";
+import React, { createContext, useCallback, useContext, useEffect, useState } from "react";
 import { AsyncStorage } from "expo-sqlite/kv-store";
 
 export type ClientInfo = {
@@ -12,12 +12,34 @@ export type ClientContextType = {
   client: ClientInfo | null;
   setClient: (c: ClientInfo | null) => void;
   clearClient: () => Promise<void>;
+  loading: boolean;
 };
 
 export const ClientContext = createContext<ClientContextType | null>(null);
 
+const persistClient = async (c: ClientInfo | null) => {
+  if (!c) {
+    await Promise.allSettled([
+      AsyncStorage.removeItem("client_id"),
+      AsyncStorage.removeItem("client_name"),
+      AsyncStorage.removeItem("client_table"),
+      AsyncStorage.removeItem("client_whatsapp"),
+    ]);
+    return;
+  }
+  const promises: Promise<any>[] = [];
+  promises.push(AsyncStorage.setItem("client_id", c.clientId));
+  promises.push(AsyncStorage.setItem("client_name", c.name));
+  if (c.table) promises.push(AsyncStorage.setItem("client_table", String(c.table)));
+  else promises.push(AsyncStorage.removeItem("client_table"));
+  if (c.whatsapp) promises.push(AsyncStorage.setItem("client_whatsapp", c.whatsapp));
+  else promises.push(AsyncStorage.removeItem("client_whatsapp"));
+  await Promise.allSettled(promises);
+};
+
 export const ClientProvider = ({ children }: { children: React.ReactNode }) => {
   const [client, setClientState] = useState<ClientInfo | null>(null);
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     (async () => {
@@ -36,35 +58,24 @@ export const ClientProvider = ({ children }: { children: React.ReactNode }) => {
         }
       } catch (e) {
         console.error(e);
+      } finally {
+        setLoading(false);
       }
     })();
   }, []);
 
-  const setClient = (c: ClientInfo | null) => {
+  const setClient = useCallback((c: ClientInfo | null) => {
     setClientState(c);
-    (async () => {
-      if (!c) {
-        await AsyncStorage.removeItem("client_id");
-        await AsyncStorage.removeItem("client_name");
-        await AsyncStorage.removeItem("client_table");
-        await AsyncStorage.removeItem("client_whatsapp");
-      } else {
-        await AsyncStorage.setItem("client_id", c.clientId);
-        await AsyncStorage.setItem("client_name", c.name);
-        if (c.table) await AsyncStorage.setItem("client_table", String(c.table));
-        else await AsyncStorage.removeItem("client_table");
-        if (c.whatsapp) await AsyncStorage.setItem("client_whatsapp", c.whatsapp);
-        else await AsyncStorage.removeItem("client_whatsapp");
-      }
-    })();
-  };
+    void persistClient(c);
+  }, []);
 
-  const clearClient = async () => {
-    setClient(null);
-  };
+  const clearClient = useCallback(async () => {
+    setClientState(null);
+    await persistClient(null);
+  }, []);
 
   return (
-    <ClientContext.Provider value={{ client, setClient, clearClient }}>
+    <ClientContext.Provider value={{ client, setClient, clearClient, loading }}>
       {children}
     </ClientContext.Provider>
   );

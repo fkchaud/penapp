@@ -1,4 +1,4 @@
-import { useRef } from "react";
+import { useCallback, useRef } from "react";
 
 export const useIdemKey = () => {
   const idemKey = useRef<string | null>(null);
@@ -7,9 +7,9 @@ export const useIdemKey = () => {
     idemKey.current = crypto.randomUUID();
   }
 
-  const regenerateKey = () => {
+  const regenerateKey = useCallback(() => {
     idemKey.current = crypto.randomUUID();
-  };
+  }, []);
 
   return { idemKey, regenerateKey };
 };

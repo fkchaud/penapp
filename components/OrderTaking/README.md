@@ -1,41 +1,50 @@
 # OrderTaking Components
 
-> Presentational controls used by the order-taking screen: table selection, menu
-> picking, comment/confirmation bar, and the checkout modal.
+> Controlled form controls plus the two order screens built from them: a
+> presentational form view, a creation shell, an edit shell, and shared
+> confirmation modals.
 
-All four components are stateless with respect to domain data. They render from
-props and report intent through caller-supplied callbacks. None of them perform
-network I/O themselves.
+Domain data lives in `useOrderForm` / the route, not in the presentational
+controls. Creation and edit shells own queries, mutations, and idempotency
+keys, but never decide the role: the route supplies `submitOrder` /
+`saveOrder` / `cancelOrder` and the `canEdit` / `canCancel` predicates.
 
 ## Overview
 
 | File | Exported symbol | Role |
 | --- | --- | --- |
-| `TableTopBar.tsx` | `TableTopBar` | Horizontal table selector inside a `TopBar`, restricted to the signed-in waiter's assigned table range. |
+| `TableTopBar.tsx` | `TableTopBar` | Controlled `TopBar` with a free-text table input; no context, focus, or auto-selection. |
 | `FoodPicker.tsx` | `FoodPicker` | Two-section (`Comida`, `Bebida`) `SectionList` of buyable items with per-item quantity steppers. |
 | `ConfirmBottomBar.tsx` | `ConfirmBottomBar` | `BottomBar` with comment input, running total, and cancel/continue actions. |
 | `ConfirmOrderModal.tsx` | `ConfirmOrderModal` | Checkout `Modal` showing the cart, payment-method radio group, and confirm action. |
+| `OrderFormView.tsx` | `OrderFormView` | Presentational composition of the four controls plus the "A nombre de..." input. |
+| `OrderEntryScreen.tsx` | `OrderEntryScreen`, `OrderEntryScreenProps` | Creation logic: menu queries, idempotency, submit, and result callbacks. |
+| `OrderEditScreen.tsx` | `OrderEditScreen`, `OrderEditScreenProps` | Edit logic: load/hydrate, save, cancel, and permission callbacks. |
+| `CancelOrderModal.tsx` | `CancelOrderModal` | Shared cancellation confirmation modal. |
 
 The internal `BuyableItem` component in `FoodPicker.tsx` is not exported.
 
-Props types are local, non-exported `type` aliases. Domain types (`Item`,
-`Table`, `PaymentType`, `QuantityByItem`) come from `@/types`; `isVoucherTable`
-and `getTableShowable` come from `@/utils/tables`.
+Props types for the presentational controls and for `OrderFormView` /
+`CancelOrderModal` are local, non-exported `type` aliases; the two screen prop
+types are exported. Domain types (`Item`, `ItemById`, `Order`, `OrderDraft`,
+`QuantityByItem`, `PaymentType`, `UserRole`) come from `@/types`; `OrderForm`
+comes from `@/hooks/useOrderForm`.
 
 ## Interface
 
 ### `TableTopBar` — props `TableTopBarProps`
 
-| Prop | Type | Required | Default |
-| --- | --- | --- | --- |
-| `currentTable` | `Table \| null` | yes | — |
-| `setCurrentTable` | `(table: Table) => void` | yes | — |
-| `autoCurrentTable` | `boolean` | no | `true` |
-| `forceAllTables` | `boolean` | no | `false` |
+| Prop | Type | Required |
+| --- | --- | --- |
+| `currentTable` | `string` | yes |
+| `setCurrentTable` | `(table: string) => void` | yes |
 
-Renders `TopBar` → header (`Mesa` + checkbox `Mostrar todas las mesas`, the
-checkbox is omitted when `forceAllTables` is true) → horizontal `FlatList` of
-table buttons. Button label is `getTableShowable(item.number)`.
+Renders `TopBar` → `Mesa` label → outlined `TextInput` (`label="Mesa:"`) whose
+value is `currentTable` and whose `onChangeText` is `setCurrentTable`. Fully
+controlled: no `useState`, `useEffect`, `useIsFocused`, or `ClientContext`. It
+never auto-selects a table; initial values come from `useOrderForm`'s
+`initialTable` (for example the client's table from `ClientContext` at the
+route level).
 
 ### `FoodPicker` — props `FoodPickerProps`
 
@@ -63,7 +72,7 @@ quantity source and the `add*ToOrder` callback.
 | `onCancel` | `() => void` | yes |
 | `onContinue` | `() => void` | yes |
 | `isEnabled` | `boolean` | yes |
-| `commentInputRef` | `LegacyRef<TextInput>` | no |
+| `commentInputRef` | `Ref<TextInputInstance>` | no |
 
 ### `ConfirmOrderModal` — props `ConfirmOrderModalProps`
 
@@ -73,7 +82,6 @@ quantity source and the `add*ToOrder` callback.
 | `setModalVisible` | `(visible: boolean) => void` | yes |
 | `foodToOrder` | `QuantityByItem` | yes |
 | `drinksToOrder` | `QuantityByItem` | yes |
-| `table` | `Table \| null` | yes |
 | `totalPrice` | `number` | yes |
 | `paymentMethod` | `PaymentType \| ""` | yes |
 | `setPaymentMethod` | `(paymentMethod: PaymentType) => void` | yes |
@@ -81,68 +89,162 @@ quantity source and the `add*ToOrder` callback.
 | `isLoading` | `boolean` | yes |
 
 Payment radio options: `CASH` and `TRANSFER` always; `VOUCHER` only when
-`table && isVoucherTable(table.number)`. `selectedId` is bound to
-`paymentMethod`. A `TRANSFER` selection additionally renders
-`Alias: seminario.mendoza`.
+`AuthContext.actingRole` is `Manager`, `Cashier`, or `Chef` (`UserRole` values).
+`selectedId` is bound to `paymentMethod`. A `TRANSFER` selection additionally
+renders `Alias: seminario.mendoza`. There is no `table` prop and no voucher
+table-number check.
+
+### `OrderFormView` — props `OrderFormViewProps`
+
+| Prop | Type | Required |
+| --- | --- | --- |
+| `form` | `OrderForm` | yes |
+| `cancelText` | `string` | yes |
+| `onCancel` | `() => void` | yes |
+| `onConfirm` | `() => void` | yes |
+| `isLoading` | `boolean` | yes |
+| `isEnabled` | `boolean` | yes |
+| `foods` | `Item[]` | yes |
+| `drinks` | `Item[]` | yes |
+
+Wraps everything in `PaperProvider theme={Theme}`, renders
+`ConfirmOrderModal`, a `View` that blurs the comment input on outside touch,
+`TableTopBar`, the `A nombre de...` `TextInput` (error when `customerName` is
+empty), `FoodPicker`, and `ConfirmBottomBar`. `onContinue` opens the local
+confirm modal; the modal's confirm button calls `onConfirm`. It owns only
+`confirmModalVisible` and `commentInputRef`; all form data comes from `form`.
+
+### `OrderEntryScreen` — props `OrderEntryScreenProps`
+
+| Prop | Type | Required |
+| --- | --- | --- |
+| `initialTable` | `string` | no |
+| `initialCustomerName` | `string` | no |
+| `submitOrder` | `(draft: OrderDraft, headers?: Record<string, string>) => Promise<{ orderId: number }>` | yes |
+| `onPlaced` | `(orderId: number) => void` | yes |
+| `onError` | `(message: string) => void` | yes |
+| `reset` | `() => void` | yes |
+
+No role or API knowledge: the route decides how to turn the draft into an
+`OrderToPlace` (adding `waiter` / `customer_id` / `customer_whatsapp` /
+`user_type`).
+
+### `OrderEditScreen` — props `OrderEditScreenProps`
+
+| Prop | Type | Required |
+| --- | --- | --- |
+| `orderId` | `string` | yes |
+| `queryKey` | `readonly unknown[]` | yes |
+| `loadOrder` | `() => Promise<Order>` | yes |
+| `saveOrder` | `(draft: OrderDraft, headers?: Record<string, string>) => Promise<Order>` | yes |
+| `cancelOrder` | `(headers?: Record<string, string>) => Promise<unknown>` | yes |
+| `canEdit` | `(order: Order) => boolean` | yes |
+| `canCancel` | `(order: Order) => boolean` | yes |
+| `onSaved` | `() => void` | yes |
+| `onCanceled` | `() => void` | yes |
+| `onNotEditable` | `(order: Order) => void` | yes |
+| `onError` | `(message: string) => void` | yes |
+
+Also role-free: the route supplies the predicates and the field additions.
+
+### `CancelOrderModal` — props `CancelOrderModalProps`
+
+| Prop | Type | Required | Default |
+| --- | --- | --- | --- |
+| `visible` | `boolean` | yes | — |
+| `onDismiss` | `() => void` | yes | — |
+| `onConfirm` | `() => void` | yes | — |
+| `isLoading` | `boolean` | yes | — |
+| `message` | `string` | no | `"¿Desea anular el pedido? Esta acción no se puede deshacer."` |
+
+Buttons: `Anular pedido` (disabled while loading) and `No anular`.
 
 ## Invariants
 
-- **`TableTopBar` writes state during render.** When `currentTable` is outside
-  `[waiter.from_table.number, waiter.to_table.number]` and `enableAllTables` is
-  `false`, the component calls `setEnableAllTables(true)` in the render body
-  (lines 54–61). This is a known code smell: it is a render-phase state update,
-  it only ever sets `true`, and it never re-runs the reverse transition.
-- **`TableTopBar` range filtering depends on both waiter bounds.** The list is
-  filtered only when `waiter?.from_table.number`, `waiter?.to_table.number`, and
-  `!enableAllTables` are all truthy; otherwise every fetched table is shown.
-- **`TableTopBar` initialises, not synchronises, `enableAllTables`.** `useState`
-  reads `forceAllTables` only on first mount; later prop changes are ignored.
-  `forceAllTables={true}` additionally hides the checkbox, so the list cannot be
-  re-filtered from inside the component.
-- **`TableTopBar` fetches tables only on focus change.** The `useEffect` that
-  calls `getTables()` has dependency list `[isFocused]`; changing `waiter` or
-  `autoCurrentTable` does not refetch. Fetched rows are narrowed to
-  `{ number: table.number }`, discarding any other server fields.
-- **`TableTopBar` auto-selection is first-match.** With `autoCurrentTable`, it
-  selects the table equal to `waiter.from_table.number`, falling back to
-  `newTables[0]`; with no `from_table` it selects `newTables[0]`.
+- **Presentational controls are controlled.** `TableTopBar`, `FoodPicker`,
+  `ConfirmBottomBar`, `ConfirmOrderModal`, `OrderFormView`, and
+  `CancelOrderModal` hold no copy of cart, table, comment, or payment state
+  (only `OrderFormView.confirmModalVisible` and its input ref are local).
+- **`TableTopBar` never auto-selects a table.** It is a plain controlled input,
+  so a client route must pass `initialTable` explicitly; removal of the former
+  `ClientContext`/focus-driven auto-selection means a missing initial value
+  leaves the field empty.
+- **`ConfirmOrderModal` reads `AuthContext` but not `UserTypeContext`.** A null
+  auth context (or any other role) hides `VOUCHER`; `CASH` and `TRANSFER` are
+  always offered. `Cancelar`, `onDismiss`, and `onRequestClose` only call
+  `setModalVisible(false)`; `paymentMethod` stays owned by the caller.
+- **Confirming requires a payment method.** The confirm button is
+  `disabled={!paymentMethod || isLoading}` and shows `loading={isLoading}`.
 - **`FoodPicker` quantity is Map-first with an id fallback.** Quantity is
   `quantityMap.get(item) || quantityById[item.id] || 0`, where `quantityById` is
-  derived from the `Map<Item, number>` via `Object.fromEntries`. Because `||` is
-  used, a stored quantity of `0` falls through to the id-based lookup.
+  derived from the `Map<Item, number>` via `Object.fromEntries`. Because `||`
+  is used, a stored quantity of `0` falls through to the id-based lookup.
 - **`FoodPicker` item disabling is asymmetric.** `disabled` is
-  `item.remaining <= 0`; the `plus` button is additionally disabled when
-  `quantity + 1 > item.remaining`; the `minus` button is not, so at quantity `0`
-  it remains pressable and emits `addItemToOrder(item, -1)`.
-- **`ConfirmOrderModal` cannot confirm without a payment method.** The confirm
-  button is `disabled={!paymentMethod || isLoading}` and shows
-  `loading={isLoading}`.
-- **`ConfirmOrderModal` does not clear `paymentMethod` on cancel/close.**
-  `Cancelar`, `onDismiss`, and `onRequestClose` only call
-  `setModalVisible(false)`; the selection is owned by the caller.
+  `item.remaining <= 0` and applies to both steppers; the `plus` button is
+  additionally disabled when `quantity + 1 > item.remaining`; `minus` is not,
+  so at quantity `0` it remains pressable and emits `addItemToOrder(item, -1)`.
 - **`ConfirmBottomBar` gates only `Continuar`.** `Continuar` is
   `disabled={!isEnabled}`; `Cancelar` is never disabled. The comment input is
-  `multiline` with `maxLength={150}`.
-- **All components are controlled.** No component holds a copy of cart, payment,
-  or table state (only `TableTopBar`'s `tables` and `enableAllTables` are local).
+  `multiline` with `maxLength={150}`, `blurOnSubmit`, and `returnKeyType="done"`.
+- **`OrderFormView.isEnabled` gates opening the modal, not the final submit.**
+  The confirm modal has its own payment-method gate. An empty
+  `A nombre de...` field shows an error style but is not itself a hard gate;
+  both screens pass `isEnabled = totalPrice > 0 && !!customerName`.
+- **`OrderEntryScreen` idempotency.** It regenerates the key when
+  `currentTable`, `totalPrice`, or `comment` changes, and again after a
+  successful submit; the failure path invalidates menu queries but keeps the
+  current key. Every submit sends `{ "Idempotency-Key": idemKey.current ?? "" }`.
+- **`OrderEntryScreen.reset` is a remount callback from the route.** It is
+  called on success (before `onPlaced`) and by `Limpiar`; the form's own
+  `useOrderForm().reset` is not invoked here. Routes pass `useFocusRemount().reset`.
+- **`OrderEditScreen` hydrates once per order id.** A `hydratedOrderId` ref
+  prevents re-hydration on query refetches; items are looked up by id in the
+  fetched `foods`/`drinks` maps with the embedded `order.foods[].food` /
+  `order.drinks[].drink` as fallback. `customerName` is hydrated from
+  `order.customer_name` (previously omitted, so edits dropped it), along with
+  `order.table`, `order.comment`, and `order.payment_type`.
+- **`OrderEditScreen` reports non-editable orders once per id** via
+  `reportedNotEditable`, then renders `null` when `canEdit(order)` is false.
+  `Anular` opens `CancelOrderModal` only when `canCancel(order)` is true;
+  otherwise the button is a no-op.
+- **`OrderEditScreen` uses separate idempotency keys for save and cancel.**
+  Each key is regenerated immediately before its own mutation, so a replayed
+  save cannot return the result of a cancel (or vice versa). Both mutations
+  invalidate the caller's `queryKey` plus `["foods"]` / `["drinks"]`, log via
+  `console.error`, and report the error message through `onError`; the cancel
+  modal closes on both success and failure.
+- **Business rule lives in the routes, not in these components.** `PLACED`
+  means payment pending; `ACCEPTED` means payment verified by cashier. Client
+  routes use `PLACED`-only `canEdit`/`canCancel`, while the waiter route returns
+  `true` unconditionally. `customer_id` is a bearer identifier used by client
+  endpoints, not real authentication.
 
 ## Side Effects
 
-- `TableTopBar`: HTTP `GET /api/tables/` through `useApi().getTables()` (axios,
-  base path `/api/`), invoked from the `[isFocused]` effect; the resulting
-  promise rejection is routed to `console.error`.
-- `TableTopBar`: calls the `setCurrentTable` prop (auto-selection and on press).
-- `ConfirmOrderModal`: calls `setPaymentMethod` from the radio group,
-  `setModalVisible(false)` on cancel/dismiss, and `onConfirm` on confirm.
-- `ConfirmBottomBar`: calls `setComment` on text change, `onCancel`, and
-  `onContinue`.
-- `FoodPicker`: calls `addFoodToOrder` / `addDrinksToOrder` with signed
-  quantities (`quantity - 1`, `quantity + 1`).
-- No global store writes, no context mutation, no timers, no local storage.
+- `OrderEntryScreen`: HTTP `GET /api/foods/` and `/api/drinks/` via
+  `useApi().getFoods/getDrinks` under React Query keys `["foods"]` and
+  `["drinks"]`; invalidates both on focus (`useFocusEffect`) and after submit
+  success/failure.
+- `OrderEntryScreen`: calls `submitOrder(draft, headers)` through a mutation and
+  reports `{ orderId }` via `onPlaced`, or a string via `onError`; logs errors
+  with `console.error`.
+- `OrderEditScreen`: `loadOrder()` under `[...queryKey, orderId]`, plus the same
+  foods/drinks queries; invalidates the caller's query key and both menu keys
+  after save/cancel (success or failure).
+- `OrderEditScreen`: calls `saveOrder(draft, headers)` / `cancelOrder(headers)`
+  through mutations, toggles `cancelModalVisible`, and logs errors with
+  `console.error`.
+- `ConfirmOrderModal`: reads `AuthContext.actingRole`; calls `setPaymentMethod`,
+  `setModalVisible`, and `onConfirm`.
+- `TableTopBar`, `FoodPicker`, `ConfirmBottomBar`, `OrderFormView`,
+  `CancelOrderModal`: only caller callbacks and local UI state; no I/O, timers,
+  context reads, or global store writes.
 
 ## Verification
 
 ```bash
 cd /Users/facundochaud/projects/penapp && npx tsc --noEmit
-cd /Users/facundochaud/projects/penapp && npm run lint
 ```
+
+`npm run lint` is intentionally not used here: the repository has pre-existing
+lint errors unrelated to these files.

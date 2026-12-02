@@ -1,25 +1,25 @@
 # app — Expo Router Application
 
-> Nota: tras el endurecimiento de autenticación, `index.tsx` es ahora una pantalla de
-> login (selección de nombre + PIN compartido) en lugar del selector de rol, y el
-> rol se deriva del token. `UserTypeContext` se sincroniza desde el token. El
-> resto de este documento describe la estructura previa y puede estar parcialmente
-> desactualizado.
-
-Route tree, root providers and shared runtime state for the PeñApp client (Expo Router v4, React Native 0.76, react-native-paper, NativeWind, TanStack Query).
+Route tree, root providers and shared runtime state for PeñApp (Expo Router v4, React Native, react-native-paper, NativeWind, TanStack Query, axios).
 
 ## Overview
 
 | File | Role |
 | --- | --- |
-| `_layout.tsx` | Root drawer + provider stack (QueryClient, waiter, user type, alert Snackbar). |
-| `index.tsx` | Home screen: role selector, waiter selector, table range, role navigation. |
-| `add_manual_order.tsx` | Manual order form available to cashier and kitchen roles. |
-| `waiter/` | Waiter order-taking flow and order list/edit routes. |
-| `cashier/` | Cashier order approval route. |
-| `chef/` | Kitchen order readiness route. |
+| `_layout.tsx` | Provider stack, auth/waiter/user-type/alert contexts, axios interceptors, drawer and Snackbar. |
+| `index.tsx` | Login de staff ("Entrar") y "Entrar como cliente"; redirige según la sesión hidratada. |
+| `add_manual_order.tsx` | Pedido manual de Caja/Cocina; mantiene su propio formulario, no usa los componentes compartidos de pedidos. |
+| `waiter/` | Mozo: tomar pedido, lista y edición (rutas exclusivas). |
+| `client/` | Cliente: hacer pedido, "Mis pedidos" y edición (rutas exclusivas). |
+| `cashier/` | Caja: "Aprobar pago" / "Rechazar" sobre pedidos `PLACED`. |
+| `chef/` | Cocina: iniciar preparación, marcar bebidas/comida listas, retirado. |
+| `admin/` | Alta de staff, comidas y bebidas (solo manager). |
+| `display.tsx` | Pantalla TV (solo manager). |
+| `logout.tsx` | Cierra la sesión de staff y la de cliente. |
 
-The app is a thin client: every route reads/writes through `penapp/hooks/useApi` (axios, base path `/api/`) and reuses `penapp/components` for order rendering and order entry. Screens never talk to the backend directly.
+La app es un cliente liviano: las rutas leen/escriben por `penapp/hooks/useApi` (axios, base `/api/`) y reutilizan `penapp/components`. Ninguna pantalla habla directamente con el backend.
+
+Semántica de negocio: `PLACED` = pedido tomado, pago pendiente; `ACCEPTED` = la caja verificó el pago, pedido pagado. El cliente puede editar/cancelar **solo** mientras `last_status.status === "PLACED"`; después de `ACCEPTED`/`REJECTED`/`CANCELED` no puede. El mozo edita y cancela sin esa restricción (la lista de mozo sí oculta "Cancelar" fuera de `PLACED`).
 
 ## Interface
 
@@ -35,97 +35,104 @@ The app is a thin client: every route reads/writes through `penapp/hooks/useApi`
 | `/waiter/take_order` | `waiter/take_order.tsx` | `TakeOrder` |
 | `/waiter/orders` | `waiter/orders/index.tsx` | `Orders` |
 | `/waiter/orders/[id]/edit` | `waiter/orders/[id]/edit.tsx` | `EditOrder` |
+| `/client/order` | `client/order.tsx` | `ClientOrder` |
+| `/client/orders` | `client/orders/index.tsx` | `ClientOrders` |
+| `/client/orders/[id]/edit` | `client/orders/[id]/edit.tsx` | `ClientEditOrder` |
+| `/admin`, `/admin/staff`, `/admin/foods`, `/admin/drinks` | `admin/*` | — |
+| `/logout` | `logout.tsx` | `Logout` |
 
 ### Module exports (`_layout.tsx`)
 
-- `default RootLayout` — provider composition.
-- `WaiterContextType` = `{ waiter: WaiterTables; setWaiter: React.Dispatch<React.SetStateAction<WaiterTables>> }`.
-- `WaiterContext` — `createContext({})`, consumed with an explicit cast to `WaiterContextType`.
-- `UserTypeContextType` = `{ userType: UserType; setUserType: React.Dispatch<React.SetStateAction<UserType>> }`.
-- `UserTypeContext` — `createContext<UserTypeContextType | null>(null)`.
-- `AlertContextType` = `{ alertMessage: string; setAlertMessage; onDismiss: (() => any) | null; setOnDismiss }`.
-- `AlertContext` — `createContext({})`.
-- Not exported: `queryClient`, `WaiterProvider`, `UserTypeProvider`, `AlertProvider`, `MyDrawer`, `MyPortal`.
-
-### Other module exports
-
-- `index.tsx`: `default Index`; `UserTypeSelector` is not exported.
-- `add_manual_order.tsx`: `default AddManualOrder`; `InternalAddManualOrder({ reset })` is not exported.
+- `default RootLayout` — composición de providers.
+- `AuthContext` / `AuthContextType` = `{ user, actingRole, setActingRole, login, logout, loading }`; `getAuthToken()` y `setAuthToken(t)` exponen el token al interceptor.
+- `WaiterContext` / `WaiterContextType` = `{ waiter: Waiter | null, setWaiter, clearWaiter, loading }`.
+- `UserTypeContext` / `UserTypeContextType` = `{ userType, setUserType }`.
+- `AlertContext` / `AlertContextType` = `{ alertMessage, setAlertMessage, onDismiss, setOnDismiss }`.
+- `ClientContext` / `ClientContextType` = `{ client, setClient, clearClient, loading }` (definido en `contexts/ClientContext.tsx`, que también exporta `ClientProvider` y el hook `useClient`).
+- No exportados: `queryClient`, `WaiterProvider`, `AuthProvider`, `UserTypeProvider`, `AlertProvider`, `ClientProvider`, `MyDrawer`, `MyPortal`.
 
 ### Drawer registration (`MyDrawer`)
 
-`<Drawer backBehavior="history">` with screens `index`, `cashier/orders`, `add_manual_order`, `chef/orders`, `waiter/orders/index`, `waiter/take_order`, `waiter/orders/[id]/edit`.
+`<Drawer backBehavior="history">`. `role = auth?.actingRole ?? "undef"`, `show(r) = isManager || role === r` con `isManager = auth?.user?.role === "manager"`, e `isClient = !!clientCtx.client && !auth.user`.
 
 | Screen | Label | Visibility |
 | --- | --- | --- |
 | `index` | Inicio | always |
-| `display` | Display (TV) | hidden (`display: "none"`) |
-| `cashier/orders` | Ver pedidos | `userType == UserType.Cashier` |
-| `add_manual_order` | Agregar pedido | `userType` is Cashier or Chef |
-| `chef/orders` | Ver pedidos | `userType == UserType.Chef` |
-| `waiter/orders/index` | Ver pedidos | `userType == UserType.Waiter && !!waiter` |
-| `waiter/take_order` | Tomar pedido | `userType == UserType.Waiter && !!waiter` |
-| `waiter/orders/[id]/edit` | — | hidden (`display: "none"`) |
+| `cashier/orders` | Ver pedidos (Caja) | `show("cashier")` |
+| `add_manual_order` | Agregar pedido | `show("cashier") || show("chef")` |
+| `chef/orders` | Ver pedidos (Cocina) | `show("chef")` |
+| `waiter/orders/index` | Ver pedidos | `show("waiter") && !!waiter && !isClient` |
+| `waiter/take_order` | Tomar pedido | `show("waiter") && !!waiter && !isClient` |
+| `client/orders/index` | Mis pedidos | `isClient` |
+| `client/order` | Hacer pedido | `isClient` |
+| `admin/index` | Admin | `isManager` |
+| `display` | Pantalla TV | `isManager` |
+| `logout` | Cerrar sesión | always |
+| `waiter/orders/[id]/edit`, `client/orders/[id]/edit`, `admin/staff`, `admin/foods`, `admin/drinks` | — | hidden (`drawerItemStyle.display = "none"`) |
 
-Hidden entries are rendered with `drawerItemStyle.display = "none"`; the route still exists and is reachable programmatically.
-
-### React Query keys used in this tree
-
-- `["foods"]`, `["drinks"]` — item catalogs (take_order, edit, add_manual_order).
-- `["order", id]` — single order (edit).
-- `["orders", params]` — order lists (`OrderListing`, with `GetOrdersParams` as the key parameter).
-- Root `QueryClient` defaults: `staleTime: 1000 * 60 * 5`, `retry: 1`; no global `refetchInterval`.
+Las pantallas de edición están ocultas en el drawer; se alcanzan por navegación desde las listas.
 
 ### Contexts and persistence
 
-- `WaiterContext` ← AsyncStorage `"waiter_obj"`; written back whenever `waiter` is truthy.
-- `UserTypeContext` ← AsyncStorage `"userType"`; written on every `userType` change.
-- `AlertContext` — message + dismissal callback rendered by `MyPortal` as a `react-native-paper` `Snackbar` inside a `Portal`.
+| Context | Storage | Contract |
+| --- | --- | --- |
+| `ClientContext` | `client_id`, `client_name`, `client_table`, `client_whatsapp` (`AsyncStorage` de `expo-sqlite/kv-store`) | `loading` arranca `true` y se pone `false` en el `finally` de la lectura. `setClient` persiste; `clearClient` borra las cuatro claves. |
+| `WaiterContext` | `waiter_obj` | `loading` arranca `true` y se pone `false` en el `finally`. Solo acepta objetos con `name: string`; un valor inválido se descarta y se elimina del storage. |
+| `AuthContext` | `auth_token`, `auth_user` | `loading` arranca `true` y se pone `false` en el `finally`. El token se guarda en una variable de módulo y el interceptor de request agrega `Authorization: Bearer <token>`; un 401 llama a `logout()`. |
+
+`UserTypeContext` no se persiste: se deriva de `auth.actingRole` (`waiter → Waiter`, `cashier → Cashier`, `chef → Chef`, `manager → Cashier`). Es metadatos del payload de pedidos, **no** la fuente de permisos; las rutas se guardan con `AuthContext`/`Client`/`Waiter` y el drawer con `show()` / `isClient`.
+
+Los guards esperan `loading === false` antes de redirigir. El efecto de exclusividad de `_layout.tsx` corre cuando hay un `user` de staff y cliente/mozo ya terminaron de hidratarse: llama `clearClient()` y, si el rol no es waiter/manager, `clearWaiter()`. `login()` limpia el cliente, hidrata el mozo por nombre vía `getWaiters()` para waiter/manager y limpia el mozo para los demás roles. `logout()` llama `clearWaiter()` (además `/logout` llama `clearClient()`). "Entrar como cliente" genera un `clientId` (`crypto.randomUUID()` con fallback) y llama `clearWaiter()`.
+
+`index.tsx` espera `auth.loading || clientCtx.loading` (muestra "Cargando..."), luego: staff waiter → `/waiter/take_order`, chef → `/chef/orders`, cashier/manager → `/cashier/orders`, cliente → `/client/order`; sin sesión carga `getStaff()` para el login.
+
+### React Query keys used in this tree
+
+- `["foods"]`, `["drinks"]` — catálogos (pedido manual y, vía componentes compartidos, crear/editar pedido).
+- `["orders", getOrderParams]` — listas (`OrderListing`).
+- `["order", id]` — edición de mozo; `["client_order", id]` — edición de cliente.
+- Root `QueryClient`: `staleTime: 1000 * 60 * 5`, `retry: 1`; sin `refetchInterval` global. `OrderListing` consulta cada 10 s solo mientras la pantalla está enfocada; las pantallas compartidas de pedido no usan `enabled: isFocused` (invalida catálogos al enfocarse).
 
 ### API endpoints reached from this subtree
 
-`GET /api/tables/`, `GET /api/waiters/`, `GET /api/foods/`, `GET /api/drinks/`, `GET /api/orders/` (+ `?waiter=`, `?status=`), `GET /api/orders/<id>/`, `POST /api/place_order/`, `PUT /api/orders/<id>/`, `POST /api/orders/<id>/update_status`, `PATCH /api/waiters/<name>/`.
+`GET /api/staff/`, `POST /api/auth/login/`, `GET /api/waiters/`, `GET /api/foods/`, `GET /api/drinks/`, `GET /api/orders/` (+ `?waiter=`, `?customer_id=`, `?status=`), `GET /api/orders/<id>/`, `GET /api/orders/<id>/?customer_id=`, `POST /api/place_order/`, `PUT /api/orders/<id>/`, `POST /api/orders/<id>/cancel/`, `POST /api/orders/<id>/update_status`.
 
-`Idempotency-Key` is sent only by `POST /api/place_order/`, `PUT /api/orders/<id>/` and the cancellation `POST /api/orders/<id>/update_status`; the status buttons in `OrderListing`-based screens send no such header.
+`Idempotency-Key` lo envían `placeOrder`, `updateOrder` (PUT) y `cancelClientOrder` (POST `/cancel/`). Los botones de estado de `OrderListing` no envían esa cabecera.
 
 ## Invariants
 
-- Provider order is fixed: `QueryClientProvider` → `WaiterProvider` → `UserTypeProvider` → `AlertProvider` → `PaperProvider(theme=Theme)` → `GestureHandlerRootView` → `MyDrawer` + `MyPortal`.
-- `waiter_obj` is only accepted if it satisfies `isWaiter`: an object containing `name`, `from_table`, `to_table`. Non-conforming payloads are logged (`"Not WaiterTable"`) and ignored, so the app starts with `waiter` undefined.
-- `userType` is only restored if it is one of `Object.values(UserType)` (`"undef" | "waiter" | "cashier" | "chef"`); otherwise `UserType.Undefined` remains.
-- The `userType` persistence effect runs on mount as well, writing the current value (initially `UserType.Undefined`) before the async read resolves; the waiter effect writes only when `waiter` is set.
-- `alertMessage` non-empty is the single visibility condition for the Snackbar; dismissal clears `alertMessage` and `onDismiss` first, then invokes the stored callback. Setting `onDismiss` to `null` makes dismissal a no-op.
-- Home role selector maps segmented values through `UserTypeByKey`; labels are "Mozo", "Caja", "Cocina".
-- Home requires a selected waiter before exposing waiter actions: `HelperText type="error"` is visible while `!waiter`, the dropdown border is red while `!waiter`, and "Tomar pedido"/"Ver pedidos" render only when `waiter` is truthy.
-- Table range edits mutate `waiter.from_table` / `waiter.to_table` in context immediately; `PATCH /api/waiters/<name>/` fires on blur only when the value differs from `lastUpdatedTables` (initialized from `waiter` or `0`).
-- `waiters` and `tables` are re-fetched on focus and on `userType` change; failures go to `console.error`.
-- Role shortcuts: Chef → `/chef/orders` and `/add_manual_order`; Cashier → `/cashier/orders` and `/add_manual_order`; Waiter → `/waiter/take_order` and `/waiter/orders`.
-- `add_manual_order` requires a payment method (`buildOrder` throws `"Selecciona un método de pago"`) but no waiter; `table` is attached only when a table is selected. It uses `TableTopBar` with `autoCurrentTable={false}` and `forceAllTables={true}`, so all tables are listed and none is auto-chosen.
-- Manual order success routes by role: Chef → `/chef/orders`, Cashier → `/cashier/orders`, otherwise `/`.
-- Route-level reset pattern: `TakeOrder`, `AddManualOrder` and `EditOrder` render an internal component with `key={Math.random().toString()}` and regenerate the key on focus, and all three accept `isFocused`-gated queries. This remount is what resets form state and (for `useIdemKey` instances that never call `regenerateKey`, i.e. edit) rotates the idempotency key.
-- `["foods"]`/`["drinks"]` are invalidated on focus entry, focus exit and after order mutations in take_order, edit and add_manual_order; list screens invalidate `["orders"]` on focus.
-- Loading gates: edit renders `ActivityIndicator` until its order query resolves; `OrderListing` renders `ActivityIndicator` until its orders query resolves; take_order and add_manual_order render the form immediately (their `isLoading*` values, where destructured, are unused).
+- Orden de providers: `QueryClientProvider` → `ClientProvider` → `WaiterProvider` → `AuthProvider` (con `InterceptorRegistrar`) → `AlertProvider` → `PaperProvider(theme=Theme)` → `GestureHandlerRootView` → `MyDrawer` + `MyPortal`.
+- `customer_id` es un identificador tipo bearer persistido en el dispositivo, no autenticación real: `getClientOrder` lo envía como query param y `cancelClientOrder`/`updateOrder` en el body. Quien lo conozca puede leer/modificar/cancelar esos pedidos; la app no verifica identidad. Limitación conocida.
+- Staff y cliente son excluyentes en el mismo dispositivo: login de staff y "Entrar como cliente" limpian el contexto opuesto; si al hidratarse existe token de staff, el efecto de exclusividad hace lo mismo (espera a que `clientCtx.loading` y `waiterCtx.loading` sean `false`).
+- Los guards de `/waiter/*` usan `WaiterContext`; los de `/client/*` usan `ClientContext`. Ninguno consulta `UserTypeContext` para decidir permisos.
+- `UserTypeByKey` ya no se usa como selector de roles en el inicio; el inicio ofrece formulario de cliente + login con PIN.
+- `add_manual_order` exige método de pago (`buildOrder` lanza `"Selecciona un método de pago"`); el botón solo se habilita con `totalPrice > 0 && !!customerName`. No requiere mozo y adjunta `table` solo si hay valor. Usa `TableTopBar` controlado (simple campo de texto), sin rangos de mesas ni selección automática.
+- `TableTopBar` expone solo `currentTable` y `setCurrentTable`: no existen `autoCurrentTable` ni `forceAllTables`, ni store de mesas.
+- Las pantallas de crear/editar pedido comparten `useOrderForm`, `useFocusRemount` y `components/OrderTaking/{OrderFormView,OrderEntryScreen,OrderEditScreen,CancelOrderModal}`. Las rutas solo aportan guards, las callbacks con el rol y navegación/Snackbar.
+- `OrderEditScreen` hidrata `customerName` desde `order.customer_name` y envía `customer_name` en el draft; usa claves de idempotencia separadas para guardar y cancelar, regeneradas antes de cada operación.
+- `OrderListing` acepta `additionalMessage?: (order) => string | undefined`; la lista del cliente muestra "Acercate a pagar a la caja" en `PLACED` y "Pago confirmado" en `ACCEPTED`. Las listas de staff no lo pasan.
+- `alertMessage` no vacío es la única condición de visibilidad del Snackbar; al descartarlo se limpian mensaje y callback y luego se invoca el callback guardado.
 
 ## Side Effects
 
-- Storage: `AsyncStorage.setItem("userType", userType)` on mount and every role change; `AsyncStorage.setItem("waiter_obj", JSON.stringify(waiter))` whenever a waiter is set.
-- HTTP: role-dependent — waiters/tables and `PATCH /api/waiters/<name>/` from home; item catalogs and order mutations from the order-entry routes; order lists polled every 10 s by `OrderListing` only while the screen is focused; status updates from cashier/chef/waiter boards.
-- Cache: `["foods"]`/`["drinks"]` invalidation from order-entry screens; `["orders"]` invalidation from list screens.
-- Navigation: `router.navigate` targets listed above; `router.replace("/")` is the waiter guard in `take_order`; edit navigates to `/waiter/orders` from Snackbar dismissal.
-- UI feedback: Snackbar messages (`"Comanda enviada: #id"`, `"Comanda agregada: #id"`, `"Comanda enviada"`, `"Comanda anulada"`, `"Error: …"`); errors are also logged to the console.
+- Storage: claves `client_*`, `waiter_obj`, `auth_token`/`auth_user`; `logout` y `/logout` limpian las correspondientes; el interceptor de respuesta fuerza logout en 401.
+- HTTP: catálogos y mutaciones de pedidos desde las rutas de pedido; listas polled cada 10 s por `OrderListing` solo enfocada; cambios de estado desde las pantallas de caja/cocina/mozo; `getStaff()` en el inicio sin sesión.
+- Cache: invalidación de `["foods"]`/`["drinks"]` desde las pantallas de pedido; `["orders"]` desde `OrderListing` y desde la cancelación del cliente; la edición invalida su propia query (`["order", id]` o `["client_order", id]`) y los catálogos.
+- Navigation: `router.replace` en los guards y en `index.tsx`; `router.navigate` hacia las listas, edición, pedido manual y cierre de sesión.
+- UI feedback: Snackbar (`"Comanda enviada: #id"`, `"Pedido #id realizado. Acercate a pagar a la caja."`, `"Comanda enviada"`, `"Pedido actualizado"`, `"Pedido cancelado"`, `"Comanda anulada"`, `"Error: …"`); errores también van a `console.error`.
 
 ## Verification
 
 ```bash
 cd /Users/facundochaud/projects/penapp
 npx tsc --noEmit
-npm run lint
 ```
 
-`npm test` runs `jest --watchAll`; no test or spec files exist in the repository, so it exercises nothing. `npm run lint` is `expo lint`. TypeScript path alias `@/*` maps to the project root (e.g. `@/app/_layout`, `@/hooks/useApi`).
+`npm test` ejecuta `jest --watchAll`, pero no hay archivos de test/spec en el repositorio. `npm run lint` (`expo lint`) tiene errores preexistentes: no se usa como verificación de estos documentos. El alias `@/*` apunta a la raíz del proyecto.
 
 ## Child Contracts
 
-- [Waiter role](./waiter/README.md) — order taking, waiter order list and order editing.
-- [Cashier role](./cashier/README.md) — approve/reject placed orders.
-- [Kitchen role](./chef/README.md) — drink/food readiness and pickup.
+- [Mozo](./waiter/README.md) — tomar pedido, lista y edición.
+- [Cliente](./client/README.md) — hacer pedido, "Mis pedidos" y edición con restricción `PLACED`.
+- [Caja](./cashier/README.md) — aprobar pago / rechazar pedidos `PLACED`.
+- [Cocina](./chef/README.md) — preparación, bebidas/comida listas y retiro.

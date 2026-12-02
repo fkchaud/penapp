@@ -17,7 +17,7 @@ Parent: [app](../README.md)
 ### Route
 
 - `/cashier/orders` — `orders.tsx`.
-- Drawer entry `cashier/orders`, label "Ver pedidos", title "Pedidos (Caja)", `display: userType == UserType.Cashier ? "flex" : "none"` (see [app](../README.md)).
+- Drawer entry `cashier/orders`, label "Ver pedidos (Caja)", title "Pedidos (Caja)", visible con `show("cashier")` (rol de token, o manager) (see [app](../README.md)).
 
 ### Module exports (`orders.tsx`)
 
@@ -38,7 +38,7 @@ Parent: [app](../README.md)
 
 - Status buckets are exact: active `["PLACED"]`, inactive `["ACCEPTED", "PREPARING", "PREPARED", "PICKED_UP", "REJECTED", "DELIVERED"]`.
 - `CANCELED` appears in neither bucket, so canceled orders are filtered out of both the active and the "Pasadas" sections.
-- Actions are returned only when `order && order.last_status?.status == "PLACED"`: "Aprobar" targets `"ACCEPTED"`, "Rechazar" targets `"REJECTED"`. Every other status yields an empty action array.
+- Actions are returned only when `order && order.last_status?.status == "PLACED"`: "Aprobar pago" targets `"ACCEPTED"` (la caja verificó el pago), "Rechazar" targets `"REJECTED"`. Every other status yields an empty action array.
 - Both actions close the action modal through `onFinishAction` (`onActionClose`) on success **and** on error; `onActionClose` clears the selected order and invalidates `["orders"]`.
 - `ActionButton` disables and shows loading while its mutation is pending.
 - The screen adds an "Agregar pedido" button (`beforeComponent`) that navigates to `/add_manual_order`.

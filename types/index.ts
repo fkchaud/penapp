@@ -30,6 +30,22 @@ export type Item = {
   units_per_pack?: number;
 };
 
+/** Payload del formulario compartido (mozo, cliente y pedido manual). */
+export type OrderDraft = {
+  table: string;
+  customer_name: string;
+  food: {
+    id: number;
+    quantity: number;
+  }[];
+  drinks: {
+    id: number;
+    quantity: number;
+  }[];
+  payment_type: PaymentType;
+  comment: string;
+};
+
 export type OrderToPlace = {
   waiter?: string;
   customer_id?: string;

@@ -112,14 +112,27 @@ const ChefOrders = () => {
         />,
       );
     }
+    if (order.last_status.status == "PICKED_UP") {
+      actions.push(
+        <ActionButton
+          key="delivered"
+          text="Entregado"
+          apiParams={{
+            orderId: order.id,
+            orderStatus: "DELIVERED",
+          }}
+          onFinishAction={onActionClose}
+        />,
+      );
+    }
     return actions;
   };
 
   return (
     <OrderListing
       orderActionsBuilder={getActions}
-      activeOrderStatuses={["PLACED", "ACCEPTED", "PREPARING", "PREPARED"]}
-      inactiveOrderStatuses={["PICKED_UP", "DELIVERED"]}
+      activeOrderStatuses={["ACCEPTED", "PREPARING", "PREPARED", "PICKED_UP"]}
+      inactiveOrderStatuses={["DELIVERED"]}
       beforeComponent={
         <Button
           mode={"contained"}

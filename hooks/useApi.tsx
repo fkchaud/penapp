@@ -346,9 +346,6 @@ export const useApi = () => {
     }
   };
 
-  const getWaiters = async (): Promise<Waiter[]> =>
-    getAny<Waiter[]>(serviceUrl + "waiters/");
-
   const getFoods = async (): Promise<Item[]> =>
     getAny<Item[]>(serviceUrl + "foods/");
 
@@ -373,6 +370,45 @@ export const useApi = () => {
 
   const getOrder = async (id: string | number): Promise<Order> =>
     getAny<Order>(serviceUrl + `orders/${id}/`, { followResults: false });
+
+  /** GET /api/orders/<id>/?customer_id=... — el id es la credencial del cliente. */
+  const getClientOrder = async (
+    id: string | number,
+    customerId: string,
+  ): Promise<Order> => {
+    const url =
+      serviceUrl +
+      `orders/${id}/?customer_id=${encodeURIComponent(customerId)}`;
+    try {
+      const response = await axios.get(url);
+      return response.data as Order;
+    } catch (error: any) {
+      console.error(error);
+      if (error.response?.data?.error) throw Error(error.response.data.error);
+      throw error;
+    }
+  };
+
+  /** POST /api/orders/<id>/cancel/ con el customer_id en el body. */
+  const cancelClientOrder = async (
+    id: string | number,
+    customerId: string,
+    headers?: Record<string, string>,
+  ): Promise<Order> => {
+    const url = serviceUrl + `orders/${id}/cancel/`;
+    try {
+      const response = await axios.post(
+        url,
+        { customer_id: customerId },
+        { headers: { ...(headers ?? {}) } },
+      );
+      return response.data as Order;
+    } catch (error: any) {
+      console.error(error);
+      if (error.response?.data?.error) throw Error(error.response.data.error);
+      throw error;
+    }
+  };
 
   const placeOrder = async (
     order: OrderToPlace,
@@ -469,11 +505,12 @@ export const useApi = () => {
     deleteDrink,
     bulkDrinks,
     login,
-    getWaiters,
     getFoods,
     getDrinks,
     getOrders,
     getOrder,
+    getClientOrder,
+    cancelClientOrder,
     placeOrder,
     updateOrder,
     updateOrderStatus,

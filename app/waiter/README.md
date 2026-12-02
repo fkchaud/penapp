@@ -1,15 +1,15 @@
 # Waiter Role (`waiter`)
 
-Order-taking flow for the waiter role: build a new comanda against a table, and browse/edit the orders assigned to the selected waiter.
+Rutas exclusivas del mozo: tomar un pedido y consultar/editar los pedidos.
 
 ## Overview
 
 | File | Role |
 | --- | --- |
-| `take_order.tsx` | Route component for composing and placing a new order. |
-| `orders/` | Nested order list and edit routes. |
+| `take_order.tsx` | Ruta de creación; delega todo el formulario a `OrderEntryScreen`. |
+| `orders/` | Lista (`index.tsx`) y edición (`[id]/edit.tsx`) de pedidos. |
 
-Both routes depend on a waiter selected on the home screen and persisted in `WaiterContext` (AsyncStorage key `waiter_obj`). Composed components come from `penapp/components/OrderTaking/*`; HTTP adapters come from `penapp/hooks/useApi`.
+El mozo se eligió en el inicio y vive en `WaiterContext` (AsyncStorage `waiter_obj`). Las pantallas de pedido usan los componentes compartidos de `penapp/components/OrderTaking/*`, el estado de `hooks/useOrderForm.ts`, el remount de `hooks/useFocusRemount.ts` y el adaptador HTTP `penapp/hooks/useApi`.
 
 Parent: [app](../README.md)
 
@@ -19,72 +19,62 @@ Parent: [app](../README.md)
 
 - `/waiter/take_order` — `take_order.tsx`.
 - `/waiter/orders` — `orders/index.tsx`.
-- `/waiter/orders/[id]/edit` — `orders/[id]/edit.tsx`.
-- Drawer entries `waiter/take_order` ("Tomar pedido") and `waiter/orders/index` ("Ver pedidos") are shown only when `userType == UserType.Waiter && waiter`; the edit route is hidden (`display: "none"`). See [app](../README.md).
+- `/waiter/orders/[id]/edit` — `orders/[id]/edit.tsx` (oculto en el drawer).
+
+Drawer: `waiter/take_order` ("Tomar pedido") y `waiter/orders/index` ("Ver pedidos") se muestran con `show("waiter") && !!waiter && !isClient`, donde `show(r) = isManager || actingRole === r` e `isClient = !!clientCtx.client && !auth.user`. Ver [app](../README.md).
 
 ### Module exports (`take_order.tsx`)
 
-- `default TakeOrder` — wrapper holding the remount key (`useState<string>`, reset to `Math.random().toString()` on focus).
-- `InternalTakeOrder` — not exported. Props: `{ reset: () => void }`.
+- `default TakeOrder` — guard, callbacks de rol y render de `OrderEntryScreen` con `key={key}`.
+- No hay componente interno exportado ni `buildOrder` local.
 
-### React Query keys (`take_order.tsx`)
+### Shared component used
 
-- `["foods"]` → `getFoods`; `enabled: isFocused`; `refetchOnWindowFocus: true`.
-- `["drinks"]` → `getDrinks`; `enabled: isFocused`; `refetchOnWindowFocus: true`.
-- Mutation is local (`useMutation`), not keyed.
+`OrderEntryScreen` props: `initialTable?`, `initialCustomerName?`, `submitOrder`, `onPlaced`, `onError`, `reset`. Internamente usa `useOrderForm`, `useIdemKey`, las queries `["foods"]`/`["drinks"]` y `OrderFormView`. La ruta no define queries ni `enabled: isFocused`.
 
-### API calls (`take_order.tsx`)
+### API calls
 
-- `GET /api/foods/`, `GET /api/drinks/`.
-- `POST /api/place_order/` (`placeOrder(order, { "Idempotency-Key": idemKey.current || "" })`) returning `{ orderId: number }`.
+- En la ruta: `placeOrder(...)` vía `submitOrder(draft, headers)`; `getFoods`/`getDrinks` los hace `OrderEntryScreen`.
+- `POST /api/place_order/` con `Idempotency-Key`.
 
 ### Contexts (`take_order.tsx`)
 
-- `UserTypeContext` → `userType` in the payload.
-- `WaiterContext` → `waiter` (guard + `waiter.name`).
-- `AlertContext` → `setAlertMessage`, `setOnDismiss`.
-
-### Components (`take_order.tsx`)
-
-`ConfirmOrderModal`, `TableTopBar`, `FoodPicker`, `ConfirmBottomBar`.
+- `WaiterContext` → guard (`loading`, `waiter`) y `waiter.name` en el payload.
+- `UserTypeContext` → `user_type` del pedido (metadatos, no permisos).
+- `AlertContext` → `setAlertMessage`, `setOnDismiss` del Snackbar.
 
 ### Order payload (`OrderToPlace`)
 
-`waiter: waiter.name`, `table: currentTable?.number`, `food: [{ id, quantity }]`, `drinks: [{ id, quantity }]`, `payment_type: paymentMethod`, `comment`, `user_type: userType`.
+Campos del `OrderDraft` compartido (`table`, `customer_name`, `food`, `drinks`, `payment_type`, `comment`) más `waiter: waiter.name` y `user_type: userType`. El mozo no envía `customer_id`.
 
 ## Invariants
 
-- Remount contract: the route renders `InternalTakeOrder key={key}` and resets the key on every `useIsFocused()` change, so form state and the idempotency key are discarded on blur/focus.
-- Redirect guard: while focused, a 100 ms timeout calls `router.replace("/")` if `waiter` is still falsy; the timeout is cleared on blur/unmount. The delay exists to let `WaiterContext` finish reading `waiter_obj` from AsyncStorage.
-- `buildOrder()` throws `Error("Empty payment method")` when `paymentMethod` is `""`, and `Error("No waiter selected")` when `waiter` is falsy. It is invoked synchronously by the modal's `onConfirm`, before `mutate`.
-- Payment method is chosen inside `ConfirmOrderModal`; it starts as `""` on every mount.
-- "Continuar" is enabled only when `totalPrice > 0 && !!currentTable`; `totalPrice` is the sum of `price × quantity` over both maps and is recomputed by an effect.
-- The idempotency key is regenerated by `useEffect` on `[isFocused, currentTable, totalPrice, comment]` (and created on mount by `useIdemKey`); any table or basket change therefore yields a new `Idempotency-Key` for the next `place_order` call.
-- Quantity `0` removes an item from its map; positive quantities overwrite the entry.
-- `FoodPicker` receives `Object.values()` of the catalog maps; before the queries resolve the arrays are empty and no `ActivityIndicator` is rendered on this route.
-- `TableTopBar` is used with defaults (`autoCurrentTable: true`), so the first fetched table at/above `waiter.from_table` (or the first table) becomes `currentTable`; the list is limited to the waiter's table range unless "Mostrar todas las mesas" is toggled.
-- "Limpiar" (`ConfirmBottomBar.onCancel`) calls `reset`, remounting the inner component and clearing table, basket, comment and payment method.
+- Guard: mientras `waiterCtx.loading` es `true` se renderiza `ActivityIndicator`; cuando termina y no hay `waiter`, `router.replace("/")`. No hay temporizadores de 100 ms.
+- `useFocusRemount()` da una `key` que se renueva al enfocarse; al cambiar la key se descartan el formulario y se vuelven a montar las queries. `reset` (de la misma hook) se pasa a `OrderEntryScreen` para "Limpiar" y después de un envío exitoso.
+- El botón "Continuar" se habilita con `totalPrice > 0 && !!customerName` (nombre en el campo "A nombre de..."). `totalPrice` se calcula en `useOrderForm` con `useMemo` sobre los dos mapas.
+- `TableTopBar` es un campo de texto controlado por `form.currentTable`/`form.setCurrentTable`: no hay `autoCurrentTable`, `forceAllTables`, rangos `from_table`/`to_table` ni store de mesas.
+- El método de pago se elige en `ConfirmOrderModal` y arranca `""` en cada montaje; la cantidad `0` elimina el item del mapa y una positiva lo sobrescribe (`useOrderForm`).
+- La clave de idempotencia vive en `OrderEntryScreen`: se regenera al cambiar mesa, total o comment, y otra vez tras un envío exitoso. Se envía en cada `placeOrder`.
+- El pedido queda `PLACED` (tomado, pago pendiente); la caja lo pasa a `ACCEPTED` al verificar el pago.
 
 ## Side Effects
 
-- HTTP: `GET /api/foods/`, `GET /api/drinks/` on focus; `POST /api/place_order/` with the `Idempotency-Key` header on confirm.
-- Cache: `invalidateQueries(["foods"])` and `invalidateQueries(["drinks"])` on focus change, on unmount, after success and after error.
-- Storage: none directly (waiter persistence is owned by `_layout.tsx`).
-- Navigation: on success the Snackbar's `onDismiss` performs `router.navigate("/waiter/orders")`; the guard uses `router.replace("/")`.
-- UI feedback: Snackbar `"Comanda enviada: #<orderId>"` on success, `"Error: <message>"` on failure (also `console.error`); the modal confirm button shows `isPending` loading state.
-- Cache of orders (`["orders"]`, `["order", id]`) is not invalidated here; the order list refreshes on focus and by polling.
+- HTTP: `GET /api/foods/`, `GET /api/drinks/` (en `OrderEntryScreen`); `POST /api/place_order/` con `Idempotency-Key` al confirmar.
+- Cache: `["foods"]`/`["drinks"]` se invalidan al enfocarse y después del mutar (éxito o error). `["orders"]` no se invalida aquí: la lista se actualiza por foco y polling.
+- Storage: ninguno directo en la ruta (`waiter_obj` lo gestiona `_layout.tsx`).
+- Navigation: el Snackbar de éxito instala `router.navigate("/waiter/orders")` en `onDismiss`; el guard usa `router.replace("/")`.
+- UI feedback: `"Comanda enviada: #<orderId>"` o `"Error: <message>"`; los errores también se registran con `console.error`. El modal muestra el estado `isPending`.
 
 ## Verification
 
 ```bash
 cd /Users/facundochaud/projects/penapp
 npx tsc --noEmit
-npm run lint
 ```
 
-`npm test` runs `jest --watchAll`; no test or spec files exist in the repository, so it exercises nothing.
+`npm test` ejecuta `jest --watchAll`, pero no hay test/spec en el repositorio. `npm run lint` tiene errores preexistentes y no se usa aquí.
 
 ## Child Contracts
 
-- [Waiter order list](./orders/README.md) — `OrderListing`-based board with edit/cancel/deliver actions.
-- [Order edit screen (`[id]`)](./orders/%5Bid%5D/README.md) — dynamic edit route that rewrites or cancels one order.
+- [Lista de pedidos del mozo](./orders/README.md) — `OrderListing` con acciones editar/cancelar/entregado.
+- [Pantalla de edición (`[id]`)](./orders/%5Bid%5D/README.md) — edición y anulación con `OrderEditScreen`.

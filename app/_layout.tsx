@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useEffect, useRef, useState } from "react";
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 
@@ -12,7 +12,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Theme } from "@/constants/Colors";
 import {UserType, Waiter} from "@/types";
 import { useApi } from "@/hooks/useApi";
-import { ClientProvider, ClientContext } from "@/contexts/ClientContext";
+import { ClientProvider, ClientContext, useClient } from "@/contexts/ClientContext";
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -50,37 +50,50 @@ const ROLE_TO_USER_TYPE: Record<string, UserType> = {
 };
 
 export type WaiterContextType = {
-  waiter: Waiter;
-  setWaiter: React.Dispatch<React.SetStateAction<Waiter>>;
+  waiter: Waiter | null;
+  setWaiter: React.Dispatch<React.SetStateAction<Waiter | null>>;
+  clearWaiter: () => Promise<void>;
+  loading: boolean;
 };
-export const WaiterContext = createContext({});
+export const WaiterContext = createContext<WaiterContextType | null>(null);
 const WaiterProvider = ({ children }: { children: React.ReactNode }) => {
-  const [waiter, setWaiter] = useState<Waiter>();
+  const [waiter, setWaiter] = useState<Waiter | null>(null);
+  const [loading, setLoading] = useState(true);
 
-  const isWaiter = (obj: any): obj is Waiter =>
-    "name" in obj;
+  const isWaiter = (obj: unknown): obj is Waiter =>
+    !!obj && typeof obj === "object" && typeof (obj as Waiter).name === "string";
 
   useEffect(() => {
-    const retrieve = async () => {
-      AsyncStorage.getItem("waiter_obj").then((wt) => {
-        if (!wt) return;
-        const wtp = JSON.parse(wt);
-        if (!isWaiter(wtp)) {
-          console.error("Not WaiterTable", wtp);
+    (async () => {
+      try {
+        const raw = await AsyncStorage.getItem("waiter_obj");
+        if (!raw) return;
+        const parsed = JSON.parse(raw);
+        if (!isWaiter(parsed)) {
+          console.error("Not Waiter", parsed);
+          await AsyncStorage.removeItem("waiter_obj");
         } else {
-          setWaiter(wtp);
+          setWaiter(parsed);
         }
-      });
-    };
-    retrieve();
+      } catch (e) {
+        console.error(e);
+      } finally {
+        setLoading(false);
+      }
+    })();
   }, []);
 
   useEffect(() => {
-    if (waiter) AsyncStorage.setItem("waiter_obj", JSON.stringify(waiter));
+    if (waiter) void AsyncStorage.setItem("waiter_obj", JSON.stringify(waiter));
   }, [waiter]);
 
+  const clearWaiter = useCallback(async () => {
+    setWaiter(null);
+    await AsyncStorage.removeItem("waiter_obj");
+  }, []);
+
   return (
-    <WaiterContext.Provider value={{ waiter, setWaiter }}>
+    <WaiterContext.Provider value={{ waiter, setWaiter, clearWaiter, loading }}>
       {children}
     </WaiterContext.Provider>
   );
@@ -98,7 +111,10 @@ const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   const [actingRole, setActingRoleState] = useState<string>("undef");
   const [userType, setUserType] = useState<UserType>(UserType.Undefined);
   const [loading, setLoading] = useState(true);
-  const { setWaiter } = useContext(WaiterContext) as WaiterContextType;
+  const { setWaiter, clearWaiter, loading: waiterLoading } = useContext(
+    WaiterContext,
+  ) as WaiterContextType;
+  const { clearClient, loading: clientLoading } = useClient();
 
   const setActingRole = (role: string) => {
     setActingRoleState(role);
@@ -116,11 +132,23 @@ const AuthProvider = ({ children }: { children: React.ReactNode }) => {
           setUser(u);
           setActingRole(u.role);
         }
+      } catch (e) {
+        console.error(e);
       } finally {
         setLoading(false);
       }
     })();
   }, []);
+
+  /* FIXME: no sé qué es esto ni para qué está
+  // Exclusividad de sesión: esperamos a que cliente y mozo terminen de
+  // hidratarse para no borrar sus claves de AsyncStorage durante el arranque.
+  useEffect(() => {
+    if (clientLoading || waiterLoading || !user) return;
+    void clearClient();
+    if (user.role !== "waiter" && user.role !== "manager") void clearWaiter();
+  }, [clientLoading, waiterLoading, user, clearClient, clearWaiter]);
+   */
 
   const login = async (name: string, pin: string) => {
     const res = await api.login(name, pin);
@@ -131,22 +159,21 @@ const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     setAuthToken(res.token);
     setUser(u);
     setActingRole(res.role);
-    // waiter context
-    if (res.role === "waiter" || res.role === "manager") {
-      try {
-        const waiters = await api.getWaiters();
-        const w = waiters?.find((x: any) => x.name === res.name);
-        if (w) setWaiter(w);
-      } catch (e) {
-        console.error(e);
-      }
+    // Un rol de staff no convive con la sesión de cliente.
+    await clearClient();
+    if (res.role === "waiter") {
+      setWaiter({name: res.name});
+    } else {
+      await clearWaiter();
     }
   };
 
   const logout = async () => {
-    await AsyncStorage.removeItem("auth_token");
-    await AsyncStorage.removeItem("auth_user");
-    await AsyncStorage.removeItem("waiter_obj");
+    await Promise.allSettled([
+      clearWaiter(),
+      AsyncStorage.removeItem("auth_token"),
+      AsyncStorage.removeItem("auth_user"),
+    ]);
     setAuthToken(null);
     setUser(null);
     setActingRoleState("undef");
@@ -191,6 +218,7 @@ const MyDrawer = () => {
   const clientCtx = useContext(ClientContext);
   const role = auth?.actingRole ?? "undef";
   const isManager = auth?.user?.role === "manager";
+  const isClient = !!clientCtx?.client && !auth?.user;
 
   const show = (r: string) => isManager || role === r;
 
@@ -232,15 +260,10 @@ const MyDrawer = () => {
       <Drawer.Screen
         name={"waiter/orders/index"}
         options={{
-          drawerLabel: clientCtx?.client ? "Mis pedidos" : "Ver pedidos",
-          title: clientCtx?.client
-            ? "Mis pedidos"
-            : `Pedidos (${waiter ? waiter.name : "Mozos"})`,
+          drawerLabel: "Ver pedidos",
+          title: `Pedidos (${waiter ? waiter.name : "Mozos"})`,
           drawerItemStyle: {
-            display:
-              (show("waiter") && !!waiter) || !!clientCtx?.client
-                ? "flex"
-                : "none",
+            display: show("waiter") && !!waiter && !isClient ? "flex" : "none",
           },
         }}
       />
@@ -250,16 +273,33 @@ const MyDrawer = () => {
           drawerLabel: "Tomar pedido",
           title: "Tomar pedido",
           drawerItemStyle: {
-            display:
-              (show("waiter") && !!waiter) || !!clientCtx?.client
-                ? "flex"
-                : "none",
+            display: show("waiter") && !!waiter && !isClient ? "flex" : "none",
           },
         }}
       />
       <Drawer.Screen
         name={"waiter/orders/[id]/edit"}
         options={{ drawerItemStyle: { display: "none" }, title: `Editar Pedido` }}
+      />
+      <Drawer.Screen
+        name={"client/orders/index"}
+        options={{
+          drawerLabel: "Mis pedidos",
+          title: "Mis pedidos",
+          drawerItemStyle: { display: isClient ? "flex" : "none" },
+        }}
+      />
+      <Drawer.Screen
+        name={"client/order"}
+        options={{
+          drawerLabel: "Hacer pedido",
+          title: "Hacer pedido",
+          drawerItemStyle: { display: isClient ? "flex" : "none" },
+        }}
+      />
+      <Drawer.Screen
+        name={"client/orders/[id]/edit"}
+        options={{ drawerItemStyle: { display: "none" }, title: "Editar pedido" }}
       />
       <Drawer.Screen
         name={"admin/index"}

@@ -26,6 +26,7 @@ import { FoodPicker } from "@/components/OrderTaking/FoodPicker";
 import { ConfirmBottomBar } from "@/components/OrderTaking/ConfirmBottomBar";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useIdemKey } from "@/hooks/useIdemKey";
+import { useFocusRemount } from "@/hooks/useFocusRemount";
 
 const InternalAddManualOrder = ({ reset }: { reset: () => void }) => {
   const { setAlertMessage, setOnDismiss } = useContext(
@@ -37,15 +38,10 @@ const InternalAddManualOrder = ({ reset }: { reset: () => void }) => {
 
   const [customerName, setCustomerName] = useState<string>("");
   const [currentTable, setCurrentTable] = useState<string>("");
-  const [totalPrice, setTotalPrice] = useState(0);
   const [comment, setComment] = useState("");
   const commentInputRef = useRef<TextInputInstance>(null);
 
   const { idemKey, regenerateKey } = useIdemKey();
-
-  useEffect(() => {
-    regenerateKey();
-  }, [isFocused, currentTable, totalPrice, comment, userType]);
 
   // Use React Query for fetching foods
   const { data: foodsData, isLoading: isLoadingFoods } = useQuery({
@@ -136,20 +132,6 @@ const InternalAddManualOrder = ({ reset }: { reset: () => void }) => {
     return otp;
   };
 
-  const recalculatePrice = (
-    foodToOrder: QuantityByItem,
-    drinksToOrder: QuantityByItem,
-  ) => {
-    let price = 0;
-    foodToOrder.forEach((qty, food) => {
-      price += food.price * qty;
-    });
-    drinksToOrder.forEach((qty, drink) => {
-      price += drink.price * qty;
-    });
-    setTotalPrice(price);
-  };
-
   const [foodToOrder, setFoodToOrder] = useState<QuantityByItem>(new Map());
   const addFoodToOrder = (food: Item, quantity: number) => {
     if (quantity > 0) setFoodToOrder(new Map(foodToOrder).set(food, quantity));
@@ -171,10 +153,17 @@ const InternalAddManualOrder = ({ reset }: { reset: () => void }) => {
         return newDrinksToOrder;
       });
   };
-  // Recalculate price every time foodToOrder and drinksToOrder are updated
+  let totalPrice = 0;
+  foodToOrder.forEach((qty, food) => {
+    totalPrice += food.price * qty;
+  });
+  drinksToOrder.forEach((qty, drink) => {
+    totalPrice += drink.price * qty;
+  });
+
   useEffect(() => {
-    recalculatePrice(foodToOrder, drinksToOrder);
-  }, [foodToOrder, drinksToOrder]);
+    regenerateKey();
+  }, [currentTable, totalPrice, comment, userType, regenerateKey]);
 
   const [modalVisible, setModalVisible] = useState<boolean>(false);
   const [paymentMethod, setPaymentMethod] = useState<PaymentType | "">("");
@@ -200,6 +189,7 @@ const InternalAddManualOrder = ({ reset }: { reset: () => void }) => {
         }}
       >
         <TableTopBar
+          currentTable={currentTable}
           setCurrentTable={setCurrentTable}
         />
         <View style={{ paddingHorizontal: 8, paddingTop: 4 }}>
@@ -236,14 +226,7 @@ const InternalAddManualOrder = ({ reset }: { reset: () => void }) => {
 };
 
 const AddManualOrder = () => {
-  const [key, setKey] = useState<string>();
-
-  const reset = () => setKey(Math.random().toString());
-  const isFocused = useIsFocused();
-  useEffect(() => {
-    reset();
-  }, [isFocused]);
-
+  const { key, reset } = useFocusRemount();
   return <InternalAddManualOrder key={key} reset={reset} />;
 };
 

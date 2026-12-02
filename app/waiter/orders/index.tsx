@@ -1,14 +1,14 @@
-import React, { useContext } from "react";
+import React, { useContext, useEffect } from "react";
+import { ActivityIndicator } from "react-native";
 import { Button } from "react-native-paper";
 import { useRouter } from "expo-router";
+import { useMutation } from "@tanstack/react-query";
 
 import { WaiterContext, WaiterContextType } from "@/app/_layout";
-import { ClientContext } from "@/contexts/ClientContext";
 import { OrderListing } from "@/components/OrderListing";
 import { useApi } from "@/hooks/useApi";
 import { Order, OrderStatus } from "@/types";
 import "@/css/global.css";
-import { useMutation } from "@tanstack/react-query";
 
 const OrderStatusActionButton = ({
   key,
@@ -33,9 +33,7 @@ const OrderStatusActionButton = ({
       order: Order;
       orderStatus: OrderStatus;
     }) => updateOrderStatus({ orderId: order.id, orderStatus: orderStatus }),
-    onSuccess: () => {
-      onFinishAction();
-    },
+    onSuccess: onFinishAction,
     onError: (error: unknown) => {
       console.error(error);
       onFinishAction();
@@ -62,9 +60,11 @@ const OrderStatusActionButton = ({
 
 const Orders = () => {
   const router = useRouter();
+  const { waiter, loading } = useContext(WaiterContext) as WaiterContextType;
 
-  const { waiter } = useContext(WaiterContext) as WaiterContextType;
-  const clientCtx = useContext(ClientContext);
+  useEffect(() => {
+    if (!loading && !waiter) router.replace("/");
+  }, [loading, waiter, router]);
 
   const getActions = (
     order: Order | null,
@@ -72,11 +72,11 @@ const Orders = () => {
     onActionRefresh: (order: Order) => void,
   ) => {
     if (!order) return [];
+    if (["REJECTED", "DELIVERED", "CANCELED"].includes(order.last_status.status)) return [];
 
-    const actions: React.ReactNode[] = [];
-
-    actions.push(
+    const actions: React.ReactNode[] = [
       <Button
+        mode="contained"
         key="edit"
         onPress={() => {
           router.navigate({
@@ -88,42 +88,45 @@ const Orders = () => {
       >
         Editar
       </Button>,
-    );
-    if (order.last_status.status == "PLACED") {
+    ];
+    if (order.last_status.status === "PLACED") {
       actions.push(
         <OrderStatusActionButton
-          key={"cancel"}
+          key="cancel"
           order={order}
           onFinishAction={onActionClose}
-          targetStatus={"CANCELED"}
-          text={"Cancelar"}
+          targetStatus="CANCELED"
+          text="Cancelar"
         />,
       );
     }
     actions.push(
       <OrderStatusActionButton
-        key={"delivered"}
+        key="delivered"
         order={order}
         onFinishAction={onActionClose}
-        targetStatus={"DELIVERED"}
-        text={"Entregado"}
+        targetStatus="DELIVERED"
+        text="Entregado"
       />,
     );
 
     return actions;
   };
 
+  if (loading) return <ActivityIndicator size="large" />;
+  if (!waiter) return null;
+
   return (
     <OrderListing
       beforeComponent={
         <Button
-          mode={"contained"}
+          mode="contained"
           onPress={() => router.navigate("/waiter/take_order")}
         >
           Tomar pedido
         </Button>
       }
-      orderActionsBuilder={clientCtx?.client ? () => [] : getActions}
+      orderActionsBuilder={getActions}
       activeOrderStatuses={[
         "PLACED",
         "ACCEPTED",
@@ -132,13 +135,7 @@ const Orders = () => {
         "PICKED_UP",
       ]}
       inactiveOrderStatuses={["REJECTED", "DELIVERED", "CANCELED"]}
-      getOrderParams={
-        waiter
-          ? { waiter: waiter.name }
-          : clientCtx?.client
-            ? { customer_id: clientCtx.client.clientId }
-            : undefined
-      }
+      getOrderParams={{ waiter: waiter.name }}
     />
   );
 };
