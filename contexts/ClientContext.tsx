@@ -1,5 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from "react";
-import { AsyncStorage } from "expo-sqlite/kv-store";
+import { AsyncStorage } from "@/storage";
 
 export type ClientInfo = {
   clientId: string;

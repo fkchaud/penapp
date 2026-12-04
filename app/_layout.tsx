@@ -3,7 +3,7 @@ import React, { createContext, useCallback, useContext, useEffect, useRef, useSt
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 
 import { Drawer } from "expo-router/drawer";
-import {AsyncStorage} from "expo-sqlite/kv-store";
+import { AsyncStorage } from "@/storage";
 
 import axios from "axios";
 import { PaperProvider, Portal, Snackbar } from "react-native-paper";
