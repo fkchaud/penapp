@@ -30,7 +30,7 @@ export const Theme = {
   ...DefaultTheme,
   colors: {
     ...DefaultTheme.colors,
-    primary: '#817066'
+    primary: '#95342C'
   },
   dark: true,
 };

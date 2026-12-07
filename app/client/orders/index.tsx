@@ -84,13 +84,6 @@ const ClientOrders = () => {
     [router],
   );
 
-  const additionalMessage = useCallback((order: Order) => {
-    if (order.last_status.status === "PLACED")
-      return "Acercate a pagar a la caja";
-    if (order.last_status.status === "ACCEPTED") return "Pago confirmado";
-    return undefined;
-  }, []);
-
   if (clientCtx.loading) return <ActivityIndicator size="large" />;
   if (!clientCtx.client) return null;
 
@@ -109,7 +102,6 @@ const ClientOrders = () => {
         activeOrderStatuses={["PLACED", "ACCEPTED", "PREPARING", "PREPARED", "PICKED_UP"]}
         inactiveOrderStatuses={["REJECTED", "DELIVERED", "CANCELED"]}
         getOrderParams={{ customer_id: clientCtx.client.clientId }}
-        additionalMessage={additionalMessage}
       />
       <CancelOrderModal
         visible={!!orderToCancel}
