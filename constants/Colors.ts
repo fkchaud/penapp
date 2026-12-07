@@ -28,5 +28,9 @@ export const Colors = {
 
 export const Theme = {
   ...DefaultTheme,
+  colors: {
+    ...DefaultTheme.colors,
+    primary: '#817066'
+  },
   dark: true,
 };

@@ -1,6 +1,7 @@
 import { ScrollView, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { Button, HelperText, TextInput } from "react-native-paper";
+import { HelperText, TextInput } from "react-native-paper";
+import { Button } from "@/components/Button";
 import React, {StrictMode, useContext, useEffect, useState} from "react";
 import { useRouter } from "expo-router";
 import { AuthContext, WaiterContext, WaiterContextType } from "@/app/_layout";

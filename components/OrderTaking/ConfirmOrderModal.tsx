@@ -1,6 +1,6 @@
 import {PaymentType, QuantityByItem, UserRole} from "@/types";
 import {Modal, Pressable, Text, View} from "react-native";
-import { Button } from "react-native-paper";
+import { Button } from "@/components/Button";
 import {useContext} from "react";
 import {AuthContext} from "@/app/_layout";
 

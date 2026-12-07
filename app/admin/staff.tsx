@@ -1,6 +1,7 @@
 import React, { useContext, useState } from "react";
 import { SafeAreaView, ScrollView, Text, View } from "react-native";
-import { Button, HelperText, TextInput } from "react-native-paper";
+import { HelperText, TextInput } from "react-native-paper";
+import { Button } from "@/components/Button";
 import { useRouter } from "expo-router";
 import { AuthContext } from "@/app/_layout";
 import { isStaffRole, StaffRole, STAFF_ROLES, useApi } from "@/hooks/useApi";

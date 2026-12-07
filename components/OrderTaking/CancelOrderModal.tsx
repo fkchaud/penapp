@@ -1,4 +1,4 @@
-import { Button } from "react-native-paper";
+import { Button } from "@/components/Button";
 import { Modal, Text, View } from "react-native";
 
 type CancelOrderModalProps = {

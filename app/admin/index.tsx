@@ -2,7 +2,7 @@ import React, { useContext } from "react";
 import { ScrollView, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
-import { Button } from "react-native-paper";
+import { Button } from "@/components/Button";
 
 import { AuthContext } from "@/app/_layout";
 

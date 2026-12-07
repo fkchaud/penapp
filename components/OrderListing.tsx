@@ -6,7 +6,8 @@ import {
   useWindowDimensions,
   View,
 } from "react-native";
-import { ActivityIndicator, Button, Icon } from "react-native-paper";
+import { ActivityIndicator, Icon } from "react-native-paper";
+import { Button } from "@/components/Button";
 import OrderMasonry from "@/components/OrderMasonry";
 import { Order, OrderStatus } from "@/types";
 import React, {useEffect, useState} from "react";

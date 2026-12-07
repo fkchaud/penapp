@@ -1,5 +1,5 @@
 import React, { ReactNode } from "react";
-import { Button } from "react-native-paper";
+import { Button } from "@/components/Button";
 import { useRouter } from "expo-router";
 
 import { OrderListing } from "@/components/OrderListing";

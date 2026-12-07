@@ -1,6 +1,6 @@
 import React, { useCallback, useContext, useEffect, useState } from "react";
 import { ActivityIndicator } from "react-native";
-import { Button } from "react-native-paper";
+import { Button } from "@/components/Button";
 import { useRouter } from "expo-router";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
