@@ -136,7 +136,7 @@ const Index = () => {
               label="Tu nombre"
               value={clientName}
               onChangeText={setClientName}
-              className={"mb-2"}
+              style={{marginBottom: 8}}
             />
             <Text className={"mb-1"}>Mesa (opcional):</Text>
             <View className={"mb-2"}>
@@ -145,7 +145,7 @@ const Index = () => {
                 label="Mesa:"
                 value={clientTable}
                 onChangeText={setClientTable}
-                className={"mb-1"}
+                style={{marginBottom: 4}}
               />
             </View>
             {clientError ? (
@@ -157,6 +157,7 @@ const Index = () => {
               mode="contained"
               onPress={handleClientEnter}
               className={"mb-4"}
+              style={{borderRadius: 4}}
             >
               Entrar como cliente
             </Button>

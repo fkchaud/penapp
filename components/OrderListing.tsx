@@ -127,10 +127,6 @@ export const OrderListing = ({
           </Pressable>
         </Pressable>
       </Modal>
-      {beforeComponent}
-      <Button mode="outlined" onPress={invalidateOrders}>
-        Actualizar
-      </Button>
       <View className={"flex-1"}>
         <View className={"flex-1"}>
           <OrderMasonry
@@ -140,6 +136,10 @@ export const OrderListing = ({
             className={"flex-1"}
           />
         </View>
+        {beforeComponent}
+        <Button mode="outlined" onPress={invalidateOrders} style={{marginTop: 2, marginBottom: 12}}>
+          Actualizar
+        </Button>
         {inactiveOrders().length > 0 && (
           <View
             className={`border-t border-t-black/50 ${hideInactive ? "" : "flex-1"}`}
