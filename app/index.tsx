@@ -132,8 +132,10 @@ const Index = () => {
           <View className={"shrink-0"}>
             <Text className={"mb-2 text-lg font-bold"}>Soy cliente</Text>
             <TextInput
+              id="clientName"
               mode="outlined"
               label="Tu nombre"
+              autoComplete="off"
               value={clientName}
               onChangeText={setClientName}
               style={{marginBottom: 8}}
@@ -141,8 +143,10 @@ const Index = () => {
             <Text className={"mb-1"}>Mesa (opcional):</Text>
             <View className={"mb-2"}>
               <TextInput
+                id="clientTable"
                 mode="outlined"
                 label="Mesa:"
+                autoComplete="off"
                 value={clientTable}
                 onChangeText={setClientTable}
                 style={{marginBottom: 4}}
@@ -174,6 +178,7 @@ const Index = () => {
                 <Button
                   key={s.name}
                   mode={selected === s.name ? "contained" : "outlined"}
+                  textColor={selected === s.name ? undefined : "#837C79"}
                   onPress={() => setSelected(s.name)}
                   className={"mb-1"}
                 >
@@ -184,8 +189,10 @@ const Index = () => {
             </ScrollView>
             <View className={"mb-3"}>
               <TextInput
+                id="staffPin"
                 mode="outlined"
                 label="PIN"
+                autoComplete="off"
                 value={pin}
                 onChangeText={setPin}
                 secureTextEntry

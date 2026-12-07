@@ -3,6 +3,7 @@ import React, { createContext, useCallback, useContext, useEffect, useRef, useSt
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 
 import { Drawer } from "expo-router/drawer";
+import { DefaultTheme, ThemeProvider } from "expo-router";
 import { AsyncStorage } from "@/storage";
 
 import axios from "axios";
@@ -211,6 +212,14 @@ const AlertProvider = ({ children }: { children: React.ReactNode }) => {
   );
 };
 
+const NAV_THEME = {
+  ...DefaultTheme,
+  colors: {
+    ...DefaultTheme.colors,
+    // background: "#BF9682",
+  },
+};
+
 const MyDrawer = () => {
   const auth = useContext(AuthContext);
   const { userType } = useContext(UserTypeContext) as UserTypeContextType;
@@ -410,7 +419,9 @@ function AuthProviderInner() {
       <AlertProvider>
         <PaperProvider theme={Theme}>
           <GestureHandlerRootView style={{ flex: 1 }}>
-            <MyDrawer />
+            <ThemeProvider value={NAV_THEME}>
+              <MyDrawer />
+            </ThemeProvider>
             <MyPortal />
           </GestureHandlerRootView>
         </PaperProvider>
