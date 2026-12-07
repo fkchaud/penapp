@@ -46,7 +46,7 @@ const ROLE_TO_USER_TYPE: Record<string, UserType> = {
   waiter: UserType.Waiter,
   cashier: UserType.Cashier,
   chef: UserType.Chef,
-  manager: UserType.Cashier,
+  manager: UserType.Manager,
 };
 
 export type WaiterContextType = {

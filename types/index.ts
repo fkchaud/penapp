@@ -100,6 +100,7 @@ export enum UserType {
   Waiter = "waiter",
   Cashier = "cashier",
   Chef = "chef",
+  Manager = "manager",
   Customer = "customer",
 }
 export const UserTypeByKey: { [index: string]: UserType } = {
