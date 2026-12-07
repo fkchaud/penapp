@@ -1,6 +1,5 @@
 import React, { useCallback, useContext, useEffect, useState } from "react";
 import { ActivityIndicator } from "react-native";
-import { Button } from "@/components/Button";
 import { useRouter } from "expo-router";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
@@ -8,7 +7,7 @@ import "@/css/global.css";
 import { AlertContext, AlertContextType } from "@/app/_layout";
 import { ClientContext, ClientContextType } from "@/contexts/ClientContext";
 import { CancelOrderModal } from "@/components/OrderTaking/CancelOrderModal";
-import { OrderListing } from "@/components/OrderListing";
+import { ClientOrderListing } from "@/components/ClientOrders/ClientOrderListing";
 import { useApi } from "@/hooks/useApi";
 import { useIdemKey } from "@/hooks/useIdemKey";
 import { Order } from "@/types";
@@ -54,34 +53,24 @@ const ClientOrders = () => {
     },
   });
 
-  const getActions = useCallback(
-    (order: Order | null, onActionClose: () => void) => {
-      if (!order || order.last_status.status !== "PLACED") return [];
-      return [
-        <Button
-          key="edit"
-          onPress={() => {
-            router.navigate({
-              pathname: "/client/orders/[id]/edit",
-              params: { id: order.id },
-            });
-            onActionClose();
-          }}
-        >
-          Editar
-        </Button>,
-        <Button
-          key="cancel"
-          onPress={() => {
-            onActionClose();
-            setOrderToCancel(order);
-          }}
-        >
-          Cancelar
-        </Button>,
-      ];
+  const handleCreate = useCallback(
+    () => router.navigate("/client/order"),
+    [router],
+  );
+
+  const handleEdit = useCallback(
+    (order: Order) => {
+      router.navigate({
+        pathname: "/client/orders/[id]/edit",
+        params: { id: order.id },
+      });
     },
     [router],
+  );
+
+  const handleCancel = useCallback(
+    (order: Order) => setOrderToCancel(order),
+    [],
   );
 
   if (clientCtx.loading) return <ActivityIndicator size="large" />;
@@ -89,19 +78,11 @@ const ClientOrders = () => {
 
   return (
     <>
-      <OrderListing
-        beforeComponent={
-          <Button
-            mode="contained"
-            onPress={() => router.navigate("/client/order")}
-          >
-            Hacer pedido
-          </Button>
-        }
-        orderActionsBuilder={getActions}
-        activeOrderStatuses={["PLACED", "ACCEPTED", "PREPARING", "PREPARED", "PICKED_UP"]}
-        inactiveOrderStatuses={["REJECTED", "DELIVERED", "CANCELED"]}
-        getOrderParams={{ customer_id: clientCtx.client.clientId }}
+      <ClientOrderListing
+        customerId={clientCtx.client.clientId}
+        onCreateOrder={handleCreate}
+        onEditOrder={handleEdit}
+        onCancelOrder={handleCancel}
       />
       <CancelOrderModal
         visible={!!orderToCancel}

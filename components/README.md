@@ -1,17 +1,21 @@
 # PenApp Components
 
 > Presentational layer for PenApp: order cards, polling order listings, a
-> masonry grid, and generic top/bottom bars. Components render server-shaped
-> domain objects and delegate all data access, role decisions, and session
-> knowledge to callers and hooks.
+> masonry grid for staff and a separate large-card listing for clients, and
+> generic top/bottom bars. Components render server-shaped domain objects and
+> delegate all data access, role decisions, and session knowledge to callers
+> and hooks.
 
 ## Overview
 
 | File | Export | Role |
 | --- | --- | --- |
-| `OrderCard.tsx` | `OrderCard`, `StatusLabel`, `PaymentMethodLabel`, `PaymentMethodIcon` | Read-only summary card for one `Order`: id, customer/waiter, table, food/drink lines, comment, total, payment icon, status chip, and an optional caller-supplied footer message. |
-| `OrderListing.tsx` | `OrderListing`, `OrderActionsBuilder` (type) | Owns the orders query, splits active vs. past orders by caller-provided status arrays, and opens a modal with `OrderCard` plus caller-built actions. |
+| `OrderCard.tsx` | `OrderCard`, `StatusLabel`, `PaymentMethodLabel`, `PaymentMethodIcon` | Compact read-only summary card for one `Order`: id, customer/waiter, table, food/drink lines, comment, total, payment icon, status chip, and a client-only payment reminder. Also exports the payment label/icon maps reused by the client card. |
+| `OrderListing.tsx` | `OrderListing`, `OrderActionsBuilder` (type) | Staff listing: owns the orders query, splits active vs. past orders by caller-provided status arrays, and opens a modal with `OrderCard` plus caller-built actions. |
 | `OrderMasonry.tsx` | `OrderMasonry` (default) | Responsive `FlashList` masonry grid of tappable `OrderCard`s with pull-to-refresh. |
+| `ClientOrders/clientOrderStatus.ts` | `ClientStatusMeta` (type), `CLIENT_STATUS_META`, `CLIENT_ACTIVE_STATUSES`, `CLIENT_INACTIVE_STATUSES`, `CLIENT_PROGRESS_STEPS`, `clientProgressIndex` | Client-only presentation metadata: labels, icons, colors, status messages, buckets and progress mapping. |
+| `ClientOrders/ClientOrderCard.tsx` | `ClientOrderCard`, `ClientOrderCardProps` (type) | Large self-contained client card: id/table/update time, status pill, progress, status callout, grouped items with subtotals, comment, total/payment and inline `Editar`/`Cancelar` actions for `PLACED`. |
+| `ClientOrders/ClientOrderListing.tsx` | `ClientOrderListing`, `ClientOrderListingProps` (type) | Client-only single-column listing: owns the orders query/polling, sorts newest first, splits active/past, collapsible past section, loading/error/empty states, pull-to-refresh and a refresh button. No modal. |
 | `TopBar.tsx` | `TopBar` | Container with the app's top-bar chrome (`p-2`, white, bottom border). |
 | `BottomBar.tsx` | `BottomBar` | Container with the app's bottom-bar chrome (`p-3`, top border). |
 
@@ -19,9 +23,10 @@ Domain types are imported from `@/types`; `GetOrdersParams` and `useApi` from
 `@/hooks/useApi`. None of these components reads a context or knows the
 current role/session; role-dependent text and actions arrive as props.
 
-Child directory:
+Child directories:
 
 - [OrderTaking](./OrderTaking/README.md) — Controlled table input, item picking, shared order form view, creation/edit shells, and confirmation modals.
+- [ClientOrders](./ClientOrders/README.md) — Client-only large-card orders listing and its presentation metadata.
 
 ## Interface
 
@@ -34,11 +39,12 @@ Props type is an inline object literal (no exported alias):
 | `order` | `Order \| null` | yes |
 | `className` | `string` | no |
 | `style` | `ViewStyle` | no |
-| `additionalMessage` | `string` | no |
 
 Additional props are spread onto the root `View` via an untyped `...props` rest.
-`additionalMessage`, when truthy, is rendered as a plain `Text` in a `View`
-after the status/total row; it is never derived from context or session state.
+This compact card is used by the staff listing; the client uses
+`ClientOrderCard` instead. `OrderCard` reads `ClientContext` and appends a
+"Acercate a pagar a la caja" message for `PLACED` orders when a client session
+exists.
 
 Also exported from `OrderCard.tsx`:
 
@@ -58,7 +64,6 @@ Tailwind class, `isDark`), not the exported `StatusLabel`.
 | `orderActionsBuilder` | `OrderActionsBuilder` | yes |
 | `beforeComponent` | `React.ReactNode` | no |
 | `getOrderParams` | `GetOrdersParams` | no |
-| `additionalMessage` | `(order: Order) => string \| undefined` | no |
 
 ```ts
 type OrderActionsBuilder = (
@@ -74,10 +79,8 @@ interface GetOrdersParams {
 }
 ```
 
-`OrderActionsBuilder` is exported; `OrderListingProps` is not.
-
-`additionalMessage` is called with the modal order (when one is selected) and
-with every item of both grids; a `undefined` result produces no footer.
+`OrderActionsBuilder` is exported; `OrderListingProps` is not. `OrderListing`
+is used only by staff routes; the client route uses `ClientOrderListing`.
 
 ### `OrderMasonry` — props `Props` (local, default export)
 
@@ -94,12 +97,11 @@ with every item of both grids; a `undefined` result produces no footer.
 | `style` | `ViewStyle` | no | — |
 | `touchableOpacityStyle` | `ViewStyle` | no | — |
 | `orderCardStyle` | `ViewStyle` | no | — |
-| `additionalMessage` | `(order: Order) => string \| undefined` | no | — |
 
 Renders `@shopify/flash-list`'s `FlashList` with `masonry` and
 `numColumns = Math.floor(screenWidth / maxWidth)`. Each item is a
 `TouchableOpacity` (`w-44 my-1.5`) wrapping `OrderCard`; when `inactive` the
-card gets `opacity-50`. `additionalMessage?.(item)` is forwarded to every card.
+card gets `opacity-50`.
 `className` is accepted by the props type but is not applied in the JSX; the
 other class/style props are used.
 
@@ -120,11 +122,10 @@ Remaining props are spread onto the root `View`.
   unconditionally. `order.customer_name`, `order.waiter`, `order.table`, and
   `order.comment` are guarded individually; the header prefers
   `customer_name` over `waiter.name`. `table` is a plain string from the API.
-- **Footer messages are purely caller-driven.** `OrderCard` renders
-  `additionalMessage` verbatim; it does not inspect status, role, or session.
-  The old client-only "Acercate a pagar a la caja" text now comes from the
-  client listing route through `OrderListing`'s `additionalMessage` callback,
-  together with "Pago confirmado" for `ACCEPTED` orders.
+- **The client payment reminder lives in `OrderCard`.** It is derived from
+  `ClientContext` and `PLACED`, not passed by callers. The client no longer
+  renders this compact card; `ClientOrderCard` builds its own status messages
+  from `CLIENT_STATUS_META`.
 - **Card status and payment lookups may be undefined.** `StatusLabels` and
   `PaymentMethodIcon` are `Record`-typed, yet the render guards with
   `statusLabel?.className` / `paymentMethodIcon &&`, so an out-of-contract key
@@ -155,8 +156,8 @@ Remaining props are spread onto the root `View`.
 - **The modal is bound to both selection and focus.** It is
   `visible={!!currentOrder && isFocused}`; `currentOrder` is re-synced from each
   poll by id (`orders.find((o) => o.id == currentOrder.id)`), and a vanishing
-  order leaves the stale object selected. Its card receives
-  `additionalMessage?.(currentOrder)`.
+  order leaves the stale object selected. The client listing does not use this
+  modal: its cards are self-contained.
 - **`onActionRefresh` ignores its argument.** `OrderListing` passes a zero-arg
   `() => invalidateOrders()` where `OrderActionsBuilder` expects
   `(order: Order) => void`; TypeScript accepts the narrower arity, and no
@@ -173,6 +174,17 @@ Remaining props are spread onto the root `View`.
 - **`TopBar`/`BottomBar` are pure layout.** They add no behaviour beyond
   `className` concatenation and prop spreading; `TopBar` always applies its base
   classes before any caller `className`.
+- **`ClientOrderListing` is single-column and client-only.** It duplicates the
+  `OrderListing` query config (`["orders", { customer_id }]`, 10s poll gated by
+  `useIsFocused`) but never renders masonry or a detail modal. It sorts by `id`
+  descending, splits by `CLIENT_ACTIVE_STATUSES`/`CLIENT_INACTIVE_STATUSES`,
+  and starts with past orders collapsed. When `getOrders` resolves `undefined`
+  after the first load, it shows a retry state instead of an endless spinner.
+- **`ClientOrderCard` is self-contained.** It derives status text, icon, colors
+  and callouts from `CLIENT_STATUS_META`; it renders `Editar`/`Cancelar` only for
+  `PLACED` and delegates both to callbacks. It has no context reads, navigation
+  or mutation logic. All Tailwind classes are full literals so NativeWind can
+  compile them.
 
 ## Side Effects
 
@@ -185,12 +197,15 @@ Remaining props are spread onto the root `View`.
   on `onActionClose`, and on `onActionRefresh`.
 - `OrderListing`: local `currentOrder` / `hideInactive` state controls modal
   open/close and section collapse; it calls the caller's `orderActionsBuilder`
-  with `(order, onActionClose, onActionRefresh)` and the caller's
-  `additionalMessage` for the modal and grid cards.
+  with `(order, onActionClose, onActionRefresh)`.
 - `OrderMasonry`: invokes the `onRefresh` promise on pull-to-refresh and sets its
   local `refreshing` flag.
-- `OrderCard`, `StatusLabel`, `TopBar`, `BottomBar`: render-only; no effects,
-  timers, I/O, context reads, or global writes.
+- `ClientOrderListing`: HTTP `GET /api/orders/?customer_id=<id>` through
+  `useApi().getOrders`, on mount, every 10s while focused and on window focus;
+  invalidates `["orders"]` on focus, pull-to-refresh and the refresh icon
+  button. Local `showPast` / `refreshing` state only.
+- `ClientOrderCard`, `StatusLabel`, `TopBar`, `BottomBar`: render-only; no
+  effects, timers, I/O or global writes. `OrderCard` reads `ClientContext`.
 - No global state stores are written; the only outward-facing data flow is
   through props and the React Query cache.
 

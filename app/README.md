@@ -110,7 +110,7 @@ Los guards esperan `loading === false` antes de redirigir. El efecto de exclusiv
 - `TableTopBar` expone solo `currentTable` y `setCurrentTable`: no existen `autoCurrentTable` ni `forceAllTables`, ni store de mesas.
 - Las pantallas de crear/editar pedido comparten `useOrderForm`, `useFocusRemount` y `components/OrderTaking/{OrderFormView,OrderEntryScreen,OrderEditScreen,CancelOrderModal}`. Las rutas solo aportan guards, las callbacks con el rol y navegación/Snackbar.
 - `OrderEditScreen` hidrata `customerName` desde `order.customer_name` y envía `customer_name` en el draft; usa claves de idempotencia separadas para guardar y cancelar, regeneradas antes de cada operación.
-- `OrderListing` acepta `additionalMessage?: (order) => string | undefined`; la lista del cliente muestra "Acercate a pagar a la caja" en `PLACED` y "Pago confirmado" en `ACCEPTED`. Las listas de staff no lo pasan.
+- La lista del cliente usa `components/ClientOrders/ClientOrderListing.tsx`: una columna de tarjetas grandes, sin masonry ni modal de detalle, con acciones `Editar`/`Cancelar` en la tarjeta sólo para `PLACED`. `OrderListing`/`OrderMasonry` siguen siendo exclusivos de las vistas de staff.
 - `alertMessage` no vacío es la única condición de visibilidad del Snackbar; al descartarlo se limpian mensaje y callback y luego se invoca el callback guardado.
 
 ## Side Effects

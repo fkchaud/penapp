@@ -6,6 +6,7 @@ import {MD3LightTheme as DefaultTheme} from "react-native-paper";
 
 const tintColorLight = '#0a7ea4';
 const tintColorDark = '#fff';
+const primaryRedColor = '#95342C';
 
 export const Colors = {
   light: {
@@ -24,13 +25,14 @@ export const Colors = {
     tabIconDefault: '#9BA1A6',
     tabIconSelected: tintColorDark,
   },
+  primaryRedColor,
 };
 
 export const Theme = {
   ...DefaultTheme,
   colors: {
     ...DefaultTheme.colors,
-    primary: '#95342C'
+    primary: primaryRedColor,
   },
   dark: true,
 };

@@ -7,10 +7,10 @@ Rutas exclusivas del cliente: hacer un pedido, ver "Mis pedidos" y editar/cancel
 | File | Role |
 | --- | --- |
 | `order.tsx` | Creación de pedido; delega el formulario a `OrderEntryScreen`. |
-| `orders/index.tsx` | "Mis pedidos": `OrderListing` filtrado por `customer_id`, con acciones sobre `PLACED`. |
+| `orders/index.tsx` | "Mis pedidos": `ClientOrderListing` filtrado por `customer_id`, con tarjetas grandes y acciones sobre `PLACED`. |
 | `orders/[id]/edit.tsx` | Edición/anulación con `OrderEditScreen` y restricción `PLACED`. |
 
-Las tres comparten `hooks/useOrderForm.ts`, `hooks/useFocusRemount.ts` y `components/OrderTaking/{OrderFormView,OrderEntryScreen,OrderEditScreen,CancelOrderModal}.tsx`. Las rutas solo aportan guards, las callbacks con el rol (`customer_id`, `customer_name`, `user_type`) y navegación/Snackbar.
+Las tres comparten `hooks/useOrderForm.ts`, `hooks/useFocusRemount.ts` y `components/OrderTaking/{OrderFormView,OrderEntryScreen,OrderEditScreen,CancelOrderModal}.tsx`. La lista usa además `components/ClientOrders/{ClientOrderListing,ClientOrderCard,clientOrderStatus}.tsx`. Las rutas solo aportan guards, las callbacks con el rol (`customer_id`, `customer_name`, `user_type`) y navegación/Snackbar.
 
 `customer_id` se genera en `app/index.tsx` al "Entrar como cliente" (`crypto.randomUUID()` con fallback), se persiste en el dispositivo y se manda al backend como query param/body. **No es autenticación real**: es un identificador tipo bearer; quien lo conozca puede leer, editar o cancelar esos pedidos. Limitación conocida y deliberada del diseño actual.
 
@@ -68,7 +68,7 @@ Root `QueryClient`: `staleTime` de 5 min y `retry: 1`. `OrderListing` sondea cad
 - `PLACED_ONLY = (order) => order.last_status.status === "PLACED"` se usa como `canEdit` y `canCancel` en la edición. Después de `ACCEPTED`/`REJECTED`/`CANCELED`, `OrderEditScreen` llama una vez a `onNotEditable`, no renderiza el formulario y la ruta muestra "El pedido ya fue aceptado/pagado y no se puede modificar" con navegación a la lista.
 - La lista devuelve acciones solo si `last_status.status === "PLACED"`: "Editar" (navega a `/client/orders/[id]/edit`) y "Cancelar" (abre `CancelOrderModal`). Ningún otro estado ofrece acciones.
 - Buckets de la lista: activos `["PLACED", "ACCEPTED", "PREPARING", "PREPARED", "PICKED_UP"]`; inactivos ("Pasadas") `["REJECTED", "DELIVERED", "CANCELED"]`. Igual que en las listas de mozo.
-- `OrderListing` acepta `additionalMessage?: (order) => string | undefined`. La lista del cliente pasa "Acercate a pagar a la caja" en `PLACED` y "Pago confirmado" en `ACCEPTED`; `undefined` en el resto. Las listas de staff no pasan este callback.
+- La lista del cliente no usa `OrderListing` ni `OrderMasonry`: `ClientOrderListing` muestra una sola columna de tarjetas grandes, ordenadas por `id` descendente, con “En curso” y “Anteriores” (esta última colapsada por defecto). `ClientOrderCard` deriva etiquetas, íconos, colores y mensajes desde `CLIENT_STATUS_META` y ofrece `Editar`/`Cancelar` sólo en `PLACED`, sin modal de detalle. `CancelOrderModal` sigue siendo la confirmación de anulación.
 - Idempotencia: `placeOrder`, `updateOrder` y `cancelClientOrder` envían `Idempotency-Key`. En edición hay claves separadas para guardar y cancelar, regeneradas justo antes de cada mutación. Los botones de cambio de estado de `OrderListing` no envían esa cabecera (la cancelación del cliente usa `cancelClientOrder`, sí la envía).
 - Al cancelar desde la lista se regenera la clave en éxito y error, se invalida `["orders"]` y se cierra el modal.
 - El cliente no elige mozo ni aprueba pagos: `user_type` siempre es `Customer` y el identificador de mozo lo asigna la ruta de mozo.
@@ -92,4 +92,4 @@ npx tsc --noEmit
 
 ## Child Contracts
 
-No hay READMEs hijos. Las tres rutas viven en `client/order.tsx`, `client/orders/index.tsx` y `client/orders/[id]/edit.tsx`; el detalle de la lista y la edición está en esos archivos y en los componentes compartidos `components/OrderListing.tsx` y `components/OrderTaking/`.
+No hay READMEs hijos dentro de `client/`. Las tres rutas viven en `client/order.tsx`, `client/orders/index.tsx` y `client/orders/[id]/edit.tsx`. El detalle de la lista está en `components/ClientOrders/` y el de la edición en `components/OrderTaking/`; `components/OrderListing.tsx` queda reservado para las vistas de staff.
