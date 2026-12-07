@@ -24,7 +24,6 @@ const Index = () => {
   // client form state
   const [clientName, setClientName] = useState("");
   const [clientTable, setClientTable] = useState<string>("");
-  const [clientWhatsapp, setClientWhatsapp] = useState("");
   const [clientError, setClientError] = useState("");
 
   useEffect(() => {
@@ -106,7 +105,6 @@ const Index = () => {
       clientId,
       name: clientName.trim(),
       table: clientTable,
-      whatsapp: clientWhatsapp.trim() || undefined,
     });
     router.replace("/client/order");
   };
@@ -149,14 +147,6 @@ const Index = () => {
                 className={"mb-1"}
               />
             </View>
-            <TextInput
-              mode="outlined"
-              label="WhatsApp (opcional)"
-              value={clientWhatsapp}
-              onChangeText={setClientWhatsapp}
-              keyboardType="phone-pad"
-              className={"mb-2"}
-            />
             {clientError ? (
               <HelperText type="error" visible>
                 {clientError}
