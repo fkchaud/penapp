@@ -15,7 +15,7 @@ Route tree, root providers and shared runtime state for PeñApp (Expo Router v4,
 | `chef/` | Cocina: iniciar preparación, marcar bebidas/comida listas, retirado. |
 | `admin/` | Alta de staff, comidas y bebidas (solo manager). |
 | `display.tsx` | Pantalla TV (solo manager). |
-| `logout.tsx` | Cierra la sesión de staff y la de cliente. |
+| `logout.tsx` | Pantalla de confirmación previa al cierre de sesión de staff y de cliente; si es cliente muestra un cartel rojo en negrita advirtiendo que perderá sus pedidos. |
 
 La app es un cliente liviano: las rutas leen/escriben por `penapp/hooks/useApi` (axios, base `/api/`) y reutilizan `penapp/components`. Ninguna pantalla habla directamente con el backend.
 
@@ -82,7 +82,7 @@ Las pantallas de edición están ocultas en el drawer; se alcanzan por navegaci�
 
 `UserTypeContext` no se persiste: se deriva de `auth.actingRole` (`waiter → Waiter`, `cashier → Cashier`, `chef → Chef`, `manager → Cashier`). Es metadatos del payload de pedidos, **no** la fuente de permisos; las rutas se guardan con `AuthContext`/`Client`/`Waiter` y el drawer con `show()` / `isClient`.
 
-Los guards esperan `loading === false` antes de redirigir. El efecto de exclusividad de `_layout.tsx` corre cuando hay un `user` de staff y cliente/mozo ya terminaron de hidratarse: llama `clearClient()` y, si el rol no es waiter/manager, `clearWaiter()`. `login()` limpia el cliente, hidrata el mozo por nombre vía `getWaiters()` para waiter/manager y limpia el mozo para los demás roles. `logout()` llama `clearWaiter()` (además `/logout` llama `clearClient()`). "Entrar como cliente" genera un `clientId` (`crypto.randomUUID()` con fallback) y llama `clearWaiter()`.
+Los guards esperan `loading === false` antes de redirigir. El efecto de exclusividad de `_layout.tsx` corre cuando hay un `user` de staff y cliente/mozo ya terminaron de hidratarse: llama `clearClient()` y, si el rol no es waiter/manager, `clearWaiter()`. `login()` limpia el cliente, hidrata el mozo por nombre vía `getWaiters()` para waiter/manager y limpia el mozo para los demás roles. `logout()` llama `clearWaiter()` (además, al confirmar en `/logout`, se llama `clearClient()`). "Entrar como cliente" genera un `clientId` (`crypto.randomUUID()` con fallback) y llama `clearWaiter()`.
 
 `index.tsx` espera `auth.loading || clientCtx.loading` (muestra "Cargando..."), luego: staff waiter → `/waiter/take_order`, chef → `/chef/orders`, cashier/manager → `/cashier/orders`, cliente → `/client/order`; sin sesión carga `getStaff()` para el login.
 
@@ -115,7 +115,7 @@ Los guards esperan `loading === false` antes de redirigir. El efecto de exclusiv
 
 ## Side Effects
 
-- Storage: claves `client_*`, `waiter_obj`, `auth_token`/`auth_user`; `logout` y `/logout` limpian las correspondientes; el interceptor de respuesta fuerza logout en 401.
+- Storage: claves `client_*`, `waiter_obj`, `auth_token`/`auth_user`; `logout` y la confirmación de `/logout` limpian las correspondientes; el interceptor de respuesta fuerza logout en 401.
 - HTTP: catálogos y mutaciones de pedidos desde las rutas de pedido; listas polled cada 10 s por `OrderListing` solo enfocada; cambios de estado desde las pantallas de caja/cocina/mozo; `getStaff()` en el inicio sin sesión.
 - Cache: invalidación de `["foods"]`/`["drinks"]` desde las pantallas de pedido; `["orders"]` desde `OrderListing` y desde la cancelación del cliente; la edición invalida su propia query (`["order", id]` o `["client_order", id]`) y los catálogos.
 - Navigation: `router.replace` en los guards y en `index.tsx`; `router.navigate` hacia las listas, edición, pedido manual y cierre de sesión.
