@@ -99,7 +99,9 @@ export const OrderCard = ({
             "py-0.5 px-1 border-r border-r-yellow-800/5 bg-yellow-800/20"
           }
         >
-          <Text className={"font-bold"}>#{order.id}</Text>
+          <Text className={"font-bold"}>
+            #{order.order_number || order.id}
+          </Text>
         </View>
         <View className={"py-0.5 px-1 flex-1 items-center bg-yellow-800/30"}>
           {order.customer_name

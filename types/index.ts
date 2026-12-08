@@ -52,6 +52,7 @@ export type OrderToPlace = {
   customer_name?: string;
   customer_whatsapp?: string;
   table?: string;
+  order_number?: string;
   food?: {
     id: number;
     quantity: number;
@@ -77,6 +78,8 @@ type OrderedDrinks = {
 
 export type Order = {
   id: number;
+  /** Número del talonario físico asignado por caja; vacío hasta la aprobación. */
+  order_number: string;
   waiter?: Waiter;
   foods: OrderedFood[];
   are_food_ready: boolean;

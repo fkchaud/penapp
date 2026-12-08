@@ -23,7 +23,8 @@ export const CLIENT_STATUS_META: Record<OrderStatus, ClientStatusMeta> = {
     calloutClassName: "bg-amber-50 border-amber-200",
     calloutTextClassName: "text-amber-900",
     message:
-      "Acercate a la caja para pagar. Podés editar o cancelar hasta que se confirme el pago.",
+      "Acercate a la caja para pagar (efectivo) o mostrar el comprobante de transferencia (alias: seminario.mendoza)." +
+      " Podés editar o cancelar el pedido hasta que se confirme el pago.",
   },
   ACCEPTED: {
     label: "Pago confirmado",
@@ -64,7 +65,7 @@ export const CLIENT_STATUS_META: Record<OrderStatus, ClientStatusMeta> = {
     accentClassName: "bg-teal-400",
     calloutClassName: "bg-teal-50 border-teal-200",
     calloutTextClassName: "text-teal-900",
-    message: "Pedido entregado. ¡Que lo disfrutes!",
+    message: "El mozo está en camino.",
   },
   DELIVERED: {
     label: "Entregado",

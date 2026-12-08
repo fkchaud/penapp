@@ -28,6 +28,7 @@ export interface GetOrdersParams {
 export interface UpdateOrderStatusParams {
   orderId: number | string;
   orderStatus: OrderStatus;
+  orderNumber?: string;
   areFoodReady?: boolean;
   areDrinksReady?: boolean;
 }
@@ -35,6 +36,7 @@ export interface UpdateOrderStatusParams {
 /** Body JSON de POST /api/orders/<id>/update_status (snake_case). */
 export interface UpdateOrderStatusApiParams {
   status: OrderStatus;
+  order_number?: string;
   are_food_ready?: boolean;
   are_drinks_ready?: boolean;
 }
@@ -149,6 +151,7 @@ export type DrinkBulkItem = FoodBulkItem;
 /** Respuesta de POST /api/place_order/. */
 export interface PlaceOrderResponse {
   orderId: number;
+  orderNumber: string;
 }
 
 export const useApi = () => {
@@ -454,6 +457,7 @@ export const useApi = () => {
     {
       orderId,
       orderStatus,
+      orderNumber,
       areFoodReady,
       areDrinksReady,
     }: UpdateOrderStatusParams,
@@ -462,6 +466,7 @@ export const useApi = () => {
     const url = serviceUrl + `orders/${orderId}/update_status`;
 
     const body: UpdateOrderStatusApiParams = { status: orderStatus };
+    if (orderNumber !== undefined) body.order_number = orderNumber;
     if (areFoodReady) body.are_food_ready = areFoodReady;
     if (areDrinksReady) body.are_drinks_ready = areDrinksReady;
 
@@ -470,8 +475,12 @@ export const useApi = () => {
         headers: { ...(headers ?? {}) },
       });
       return response.data;
-    } catch (error) {
+    } catch (error: any) {
       console.error(error);
+      if (error.response?.data?.error) {
+        throw Error(error.response.data.error);
+      }
+      throw error;
     }
   };
 

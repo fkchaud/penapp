@@ -106,8 +106,8 @@ Los guards esperan `loading === false` antes de redirigir. El efecto de exclusiv
 - Staff y cliente son excluyentes en el mismo dispositivo: login de staff y "Entrar como cliente" limpian el contexto opuesto; si al hidratarse existe token de staff, el efecto de exclusividad hace lo mismo (espera a que `clientCtx.loading` y `waiterCtx.loading` sean `false`).
 - Los guards de `/waiter/*` usan `WaiterContext`; los de `/client/*` usan `ClientContext`. Ninguno consulta `UserTypeContext` para decidir permisos.
 - `UserTypeByKey` ya no se usa como selector de roles en el inicio; el inicio ofrece formulario de cliente + login con PIN.
-- `add_manual_order` exige método de pago (`buildOrder` lanza `"Selecciona un método de pago"`); el botón solo se habilita con `totalPrice > 0 && !!customerName`. No requiere mozo y adjunta `table` solo si hay valor. Usa `TableTopBar` controlado (simple campo de texto), sin rangos de mesas ni selección automática.
-- `TableTopBar` expone solo `currentTable` y `setCurrentTable`: no existen `autoCurrentTable` ni `forceAllTables`, ni store de mesas.
+- `add_manual_order` exige método de pago (`buildOrder` lanza `"Selecciona un método de pago"`); el botón solo se habilita con `totalPrice > 0 && !!customerName`. No requiere mozo y adjunta `table` solo si hay valor. El número de talonario (`order_number`) es opcional: se sugiere el último ingresado por el cajero +1 y el modal de confirmación avisa (sin bloquear) si se deja vacío. El `OrderToPlace` solo incluye `order_number` cuando no está vacío.
+- `TableTopBar` expone `currentTable`/`setCurrentTable` y, solo para el alta manual, `orderNumber`/`setOrderNumber` junto al campo de mesa. No existen `autoCurrentTable` ni `forceAllTables`, ni store de mesas.
 - Las pantallas de crear/editar pedido comparten `useOrderForm`, `useFocusRemount` y `components/OrderTaking/{OrderFormView,OrderEntryScreen,OrderEditScreen,CancelOrderModal}`. Las rutas solo aportan guards, las callbacks con el rol y navegación/Snackbar.
 - `OrderEditScreen` hidrata `customerName` desde `order.customer_name` y envía `customer_name` en el draft; usa claves de idempotencia separadas para guardar y cancelar, regeneradas antes de cada operación.
 - La lista del cliente usa `components/ClientOrders/ClientOrderListing.tsx`: una columna de tarjetas grandes, sin masonry ni modal de detalle, con acciones `Editar`/`Cancelar` en la tarjeta sólo para `PLACED`. `OrderListing`/`OrderMasonry` siguen siendo exclusivos de las vistas de staff.
@@ -115,7 +115,7 @@ Los guards esperan `loading === false` antes de redirigir. El efecto de exclusiv
 
 ## Side Effects
 
-- Storage: claves `client_*`, `waiter_obj`, `auth_token`/`auth_user`; `logout` y la confirmación de `/logout` limpian las correspondientes; el interceptor de respuesta fuerza logout en 401.
+- Storage: claves `client_*`, `waiter_obj`, `auth_token`/`auth_user`, `last_order_number:<staff name>`; `logout` y la confirmación de `/logout` limpian las correspondientes (la memoria del talonario persiste); el interceptor de respuesta fuerza logout en 401.
 - HTTP: catálogos y mutaciones de pedidos desde las rutas de pedido; listas polled cada 10 s por `OrderListing` solo enfocada; cambios de estado desde las pantallas de caja/cocina/mozo; `getStaff()` en el inicio sin sesión.
 - Cache: invalidación de `["foods"]`/`["drinks"]` desde las pantallas de pedido; `["orders"]` desde `OrderListing` y desde la cancelación del cliente; la edición invalida su propia query (`["order", id]` o `["client_order", id]`) y los catálogos.
 - Navigation: `router.replace` en los guards y en `index.tsx`; `router.navigate` hacia las listas, edición, pedido manual y cierre de sesión.

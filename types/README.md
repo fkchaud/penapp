@@ -74,6 +74,8 @@ export type OrderToPlace = {
   customer_name?: string;
   customer_whatsapp?: string;
   table?: string;
+  /** Número del talonario físico; sólo staff autenticado puede asignarlo. */
+  order_number?: string;
   food?: { id: number; quantity: number }[];
   drinks?: { id: number; quantity: number }[];
   payment_type: PaymentType;
@@ -86,13 +88,16 @@ export type OrderToPlace = {
 `OrderEntryScreen` / `OrderEditScreen`. Routes convert it into `OrderToPlace` by
 adding role-specific fields: waiter routes add `waiter` and the acting
 `user_type`; client routes add `customer_id`, `customer_whatsapp`, and
-`UserType.Customer`.
+`UserType.Customer`. The manual cashier/chef route also adds `order_number` when
+the field is non-empty; waiter/client routes never send it.
 
 ### Server read shape
 
 ```ts
 export type Order = {
   id: number;
+  /** Número del talonario físico; "" hasta que caja lo asigna al aprobar. */
+  order_number: string;
   waiter?: Waiter;
   foods: OrderedFood[];
   are_food_ready: boolean;
@@ -166,15 +171,18 @@ export type QuantityByItem = Map<Item, number>;
 3. **`Order` mirrors the server read shape, not the write shape.** Readiness flags are
    snake_case (`are_food_ready`, `are_drinks_ready`) because they come straight from JSON;
    `useApi.updateOrderStatus` maps them from camelCase params. `Order` has no `status`
-   field — the current status is only `last_status.status`. Its `table` is an optional
-   `string`, and `waiter`, `customer_id`, `customer_name`, and `customer_whatsapp` are all
-   optional, matching orders placed without a staff member or client record.
+   field — the current status is only `last_status.status`. `order_number` is a required
+   `string` that is `""` until cashier approval assigns the physical ticket. Its `table`
+   is an optional `string`, and `waiter`, `customer_id`, `customer_name`, and
+   `customer_whatsapp` are all optional, matching orders placed without a staff member or
+   client record.
 4. **`last_status.created_at` is an unvalidated `string`.** No `Date`, no ISO narrowing; any
    string from the server is accepted.
 5. **`OrderToPlace` has asymmetric optionality.** `waiter`, `customer_id`, `customer_name`,
-   `customer_whatsapp`, `table`, `food`, `drinks`, and `comment` are optional;
+   `customer_whatsapp`, `table`, `order_number`, `food`, `drinks`, and `comment` are optional;
    `payment_type` and `user_type` are required. `table` is a bare `string` (while the legacy
    `Table` entity is `{ number: number }`), so read and write shapes must not be conflated.
+   `order_number` doubles as the visible identifier; `id` remains the technical key.
 6. **`OrderDraft` is role-free and form-shaped.** Its `table` and `customer_name` are
    required strings (the form can hold `""`), its item arrays are required, and it has no
    `waiter`, `customer_id`, `customer_whatsapp`, or `user_type`. It is not sent directly to

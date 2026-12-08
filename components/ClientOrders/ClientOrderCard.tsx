@@ -117,7 +117,7 @@ export const ClientOrderCard = ({
               selectable
               className="text-3xl font-extrabold leading-9 text-stone-900"
             >
-              #{order.id}
+              {order.order_number ? `#${order.order_number}` : "S/N"}
             </Text>
             <View className="flex-row flex-wrap items-center gap-x-3 gap-y-1">
               {order.table ? (

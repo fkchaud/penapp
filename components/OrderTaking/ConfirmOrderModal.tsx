@@ -18,6 +18,9 @@ type ConfirmOrderModalProps = {
   setPaymentMethod: (paymentMethod: PaymentType) => void;
   onConfirm: () => void;
   isLoading: boolean;
+  orderNumber?: string;
+  /** Muestra el aviso de "sin número" en flujos donde caja puede asignarlo. */
+  showOrderNumberWarning?: boolean;
 };
 export const ConfirmOrderModal = ({
   modalVisible,
@@ -29,8 +32,11 @@ export const ConfirmOrderModal = ({
   setPaymentMethod,
   onConfirm,
   isLoading,
+  orderNumber,
+  showOrderNumberWarning = false,
 }: ConfirmOrderModalProps) => {
   const authCtx = useContext(AuthContext);
+  const hasOrderNumber = !!orderNumber?.trim();
 
   return (
     <Modal
@@ -57,6 +63,17 @@ export const ConfirmOrderModal = ({
             <Text>
               <Text className={"font-bold"}>A pagar:</Text> ${totalPrice}
             </Text>
+            {orderNumber?.trim() ? (
+              <Text>
+                <Text className={"font-bold"}>Nº de pedido:</Text>{" "}
+                {orderNumber.trim()}
+              </Text>
+            ) : null}
+            {showOrderNumberWarning && !hasOrderNumber && (
+              <Text className={"text-red-700 font-semibold mt-1"}>
+                Atención: este pedido quedará sin número. ¿Olvidaste ingresarlo?
+              </Text>
+            )}
             <Text> </Text>
             <Text className={"mb-2"}>Seleccione medio de pago:</Text>
 

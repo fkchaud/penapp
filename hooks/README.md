@@ -5,11 +5,13 @@
 Platform-independent React hooks consumed by `app/` screens and `components/`. This
 directory contains the application's only HTTP adapter (`useApi`), the shared
 order-form state (`useOrderForm`), the focus-driven remount helper
-(`useFocusRemount`), the client-side idempotency key holder (`useIdemKey`), and
-the light/dark color-scheme helpers (`useThemeColor`, `useColorScheme`,
-`useColorScheme.web`). No persistence is implemented here; request caching and
-refetching are the responsibility of callers (TanStack Query `useQuery` at the
-call sites).
+(`useFocusRemount`), the client-side idempotency key holder (`useIdemKey`), the
+per-cashier ticket-number memory (`useOrderNumberMemory`), and the light/dark
+color-scheme helpers (`useThemeColor`, `useColorScheme`,
+`useColorScheme.web`). Request caching and refetching are the responsibility of
+callers (TanStack Query `useQuery` at the call sites). The only client
+persistence in this layer is the suggested ticket number, written through
+`storage.ts`.
 
 | File | Responsibility |
 | --- | --- |
@@ -17,6 +19,7 @@ call sites).
 | `useOrderForm.ts` | Shared form state for order creation and editing; produces `OrderDraft`, never touches roles or the API. |
 | `useFocusRemount.ts` | Remounts a screen on focus via a changing `key`, exposing `reset` for post-submit/post-cancel remounts. |
 | `useIdemKey.tsx` | Holds one `crypto.randomUUID()` per component instance and exposes a regenerator. |
+| `useOrderNumberMemory.ts` | Reads/writes the last ticket number entered by the logged-in cashier (AsyncStorage, keyed by staff name) and suggests the next one. |
 | `useThemeColor.ts` | Resolves a color token for the active scheme, honoring per-call overrides. |
 | `useColorScheme.ts` | Re-export of React Native's `useColorScheme`. |
 | `useColorScheme.web.ts` | Web/SSR-stable override that always reports `'light'`. |
@@ -40,12 +43,14 @@ export interface GetOrdersParams {
 export interface UpdateOrderStatusParams {
   orderId: number | string;
   orderStatus: OrderStatus;
+  orderNumber?: string;
   areFoodReady?: boolean;
   areDrinksReady?: boolean;
 }
 
 export interface UpdateOrderStatusApiParams {
   status: OrderStatus;
+  order_number?: string;
   are_food_ready?: boolean;
   are_drinks_ready?: boolean;
 }
@@ -82,7 +87,7 @@ export interface BulkResponse { created: number; updated: number; errors: BulkEr
 export type CreateDrinkRequest = CreateFoodRequest;
 export type UpdateDrinkRequest = CreateFoodRequest;
 export type DrinkBulkItem = FoodBulkItem;
-export interface PlaceOrderResponse { orderId: number }
+export interface PlaceOrderResponse { orderId: number; orderNumber: string }
 
 export const useApi: () => {
   // lectura
@@ -160,15 +165,18 @@ Endpoint mapping (all relative, no origin, no axios instance):
 | `updateDrink` | PUT | `/api/drinks/{id}/` | `UpdateDrinkRequest` | raw `response.data` |
 | `deleteDrink` | DELETE | `/api/drinks/{id}/` | — | `undefined` (204) |
 | `bulkDrinks` | POST | `/api/drinks/bulk/` | `{ items: DrinkBulkItem[] }` | raw `response.data` (`BulkResponse`) |
-| `placeOrder` | POST | `/api/place_order/` | `OrderToPlace` | raw `response.data` (`{ orderId }`) |
+| `placeOrder` | POST | `/api/place_order/` | `OrderToPlace` | raw `response.data` (`{ orderId, orderNumber }`) |
 | `updateOrder` | PUT | `/api/orders/{orderId}/` | `OrderToPlace` | raw `response.data` (serialized `Order`, not paginated) |
-| `updateOrderStatus` | POST | `/api/orders/{orderId}/update_status` | `{ status, are_food_ready?, are_drinks_ready? }` | raw `response.data` |
+| `updateOrderStatus` | POST | `/api/orders/{orderId}/update_status` | `{ status, order_number?, are_food_ready?, are_drinks_ready? }` | raw `response.data`; throws on failure |
 | `cancelClientOrder` | POST | `/api/orders/{id}/cancel/` | `{ customer_id }`, plus caller headers | raw `response.data`; throws on failure |
 | `updateWaiter` | PATCH | `/api/waiters/{name}/` | `{ name }` | raw `response.data`; `undefined` on 208 empty body |
 
 `updateOrderStatus` uses the internal, non-exported interface
-`UpdateOrderStatusApiParams { status: OrderStatus; are_food_ready?: boolean; are_drinks_ready?: boolean }`
-to translate camelCase params into the server's snake_case fields.
+`UpdateOrderStatusApiParams { status: OrderStatus; order_number?: string; are_food_ready?: boolean; are_drinks_ready?: boolean }`
+to translate camelCase params into the server's snake_case fields. `orderNumber`
+is sent only when defined (empty string included), which lets cashier approval
+assign or clear the ticket number; other callers omit it and the server keeps
+the stored value.
 `customer_id` is a bearer identifier supplied by the client context; it is not
 an authentication token.
 
@@ -236,6 +244,26 @@ Initializes `key` with a random string, regenerates it on every focus via
 order routes (`client/order`, `client/orders/[id]/edit`, `waiter/take_order`,
 `waiter/orders/[id]/edit`) as the `key` of the entry/edit screen.
 
+### `useOrderNumberMemory.ts`
+
+```ts
+export const incrementOrderNumber: (value: string) => string;
+
+export const useOrderNumberMemory: () => {
+  getSuggestedOrderNumber: () => Promise<string>;
+  rememberOrderNumber: (value: string) => Promise<void>;
+};
+```
+
+Persists the last ticket number entered by the logged-in cashier in
+AsyncStorage under `last_order_number:<staff name>` (falling back to `staff`
+when no auth session is present). `getSuggestedOrderNumber` returns `""` on
+first use and otherwise `incrementOrderNumber(last)`, which increments the final
+digit run while preserving prefix, zero-padding and suffix (`"A-0007"` →
+`"A-0008"`). `rememberOrderNumber` trims the value and ignores empties, so a
+cashier who approves without a number keeps the previous suggestion. This is
+presentation state only: the server never derives or increments the number.
+
 ### `useThemeColor.ts`
 
 ```ts
@@ -269,10 +297,10 @@ export function useColorScheme(): 'light';            // web (always)
 4. **Write errors are split by method.** `login`, `createStaff`, `bulkStaff`, `createStock`,
    `updateStock`, `createFood`, `updateFood`, `deleteFood`, `bulkFoods`, `createDrink`,
    `updateDrink`, `deleteDrink`, `bulkDrinks`, `placeOrder`, `updateOrder`,
-   `getClientOrder`, and `cancelClientOrder` log and then throw
+   `updateOrderStatus`, `getClientOrder`, and `cancelClientOrder` log and then throw
    `Error(error.response.data.error)` when the server sent a JSON `error` field, else rethrow
-   the original error. `updateOrderStatus` and `updateWaiter` swallow all errors (resolve to
-   `undefined`); callers cannot observe failure except through `console.error`.
+   the original error. `updateWaiter` swallows all errors (resolves to `undefined`); callers
+   cannot observe failure except through `console.error`.
 5. **`getOrders` filter serialization.** Up to three filters are supported: `waiter`,
    `customer_id`, and `status`. A status array is joined with commas into a single `status=`
    value (server-side CSV parsing). Each parameter is `encodeURIComponent`-ed and parameters
@@ -280,6 +308,8 @@ export function useColorScheme(): 'light';            // web (always)
 6. **Falsy readiness flags are dropped.** `updateOrderStatus` attaches `are_food_ready` /
    `are_drinks_ready` only when the incoming value is truthy (`if (areFoodReady) …`), so
    `false` is never transmitted. A readiness flag cannot be reset through this adapter.
+   `order_number` follows a different rule: it is included whenever `orderNumber !== undefined`
+   (empty string included).
 7. **Header passthrough is call-site supplied.** `placeOrder`, `updateOrder`,
    `updateOrderStatus`, and `cancelClientOrder` emit `{ ...(headers ?? {}) }` — an empty object
    when omitted. No `Idempotency-Key` or content-type is injected here; call sites pass it
@@ -313,6 +343,10 @@ export function useColorScheme(): 'light';            // web (always)
 14. **Web always reports light.** Metro resolves `useColorScheme.web.ts` on web, returning a
     constant `'light'` so SSR and hydration markup match; dark mode is unreachable on web
     through this hook.
+15. **Order-number memory is per logged-in staff.** `useOrderNumberMemory` keys AsyncStorage by
+    `auth.user.name`, so two cashiers on the same device do not share a suggestion. The
+    value is written only after a successful approval or manual order; a failed request must
+    not advance the sequence.
 
 ## Side Effects
 
@@ -320,13 +354,14 @@ export function useColorScheme(): 'light';            // web (always)
 - Emits `console.error` on every caught request failure (all methods).
 - Throws on failure for `login`, `createStaff`, `bulkStaff`, `createStock`, `updateStock`,
   `createFood`, `updateFood`, `deleteFood`, `bulkFoods`, `createDrink`, `updateDrink`,
-  `deleteDrink`, `bulkDrinks`, `placeOrder`, `updateOrder`, `getClientOrder`, and
-  `cancelClientOrder`, preferring the server's JSON `error` field when present.
-  `updateOrderStatus`, `updateWaiter`, and the `getAny`-based GETs swallow all errors
-  (resolve to `undefined`).
+  `deleteDrink`, `bulkDrinks`, `placeOrder`, `updateOrder`, `updateOrderStatus`,
+  `getClientOrder`, and `cancelClientOrder`, preferring the server's JSON `error` field when
+  present. `updateWaiter` and the `getAny`-based GETs swallow all errors (resolve to
+  `undefined`).
 - `useApi` performs no state, storage, cookie, or cache writes and owns no mutable state;
-  `useIdemKey` mutates a ref, `useOrderForm` uses local React state, and
-  `useFocusRemount` uses local state plus `useFocusEffect`.
+  `useIdemKey` mutates a ref, `useOrderForm` uses local React state,
+  `useFocusRemount` uses local state plus `useFocusEffect`, and
+  `useOrderNumberMemory` reads/writes `localStorage` (through `storage.ts`).
 - Declares no timers or subscriptions; `useFocusRemount` is the only hook here with a
   `useFocusEffect`.
 

@@ -44,9 +44,9 @@ const TakeOrder = () => {
     <OrderEntryScreen
       key={key}
       submitOrder={submitOrder}
-      onPlaced={(orderId) => {
+      onPlaced={() => {
         setOnDismiss(() => router.navigate("/waiter/orders"));
-        setAlertMessage(`Comanda enviada: #${orderId}`);
+        setAlertMessage("Comanda enviada");
       }}
       onError={(message) => {
         setOnDismiss(null);

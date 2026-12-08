@@ -45,10 +45,10 @@ const ClientOrder = () => {
       initialTable={client.table ?? ""}
       initialCustomerName={client.name}
       submitOrder={submitOrder}
-      onPlaced={(orderId) => {
+      onPlaced={() => {
         setOnDismiss(() => router.navigate("/client/orders"));
         setAlertMessage(
-          `Pedido #${orderId} realizado. Acercate a pagar a la caja.`,
+          "Pedido realizado. Acercate a pagar a la caja.",
         );
       }}
       onError={(message) => {

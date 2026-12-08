@@ -27,6 +27,7 @@ import { ConfirmBottomBar } from "@/components/OrderTaking/ConfirmBottomBar";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useIdemKey } from "@/hooks/useIdemKey";
 import { useFocusRemount } from "@/hooks/useFocusRemount";
+import { useOrderNumberMemory } from "@/hooks/useOrderNumberMemory";
 
 const InternalAddManualOrder = ({ reset }: { reset: () => void }) => {
   const { setAlertMessage, setOnDismiss } = useContext(
@@ -38,10 +39,22 @@ const InternalAddManualOrder = ({ reset }: { reset: () => void }) => {
 
   const [customerName, setCustomerName] = useState<string>("");
   const [currentTable, setCurrentTable] = useState<string>("");
+  const [orderNumber, setOrderNumber] = useState<string>("");
   const [comment, setComment] = useState("");
   const commentInputRef = useRef<TextInputInstance>(null);
 
   const { idemKey, regenerateKey } = useIdemKey();
+  const { getSuggestedOrderNumber, rememberOrderNumber } = useOrderNumberMemory();
+
+  useEffect(() => {
+    let active = true;
+    getSuggestedOrderNumber().then((suggested) => {
+      if (active) setOrderNumber((current) => current || suggested);
+    });
+    return () => {
+      active = false;
+    };
+  }, [getSuggestedOrderNumber]);
 
   // Use React Query for fetching foods
   const { data: foodsData, isLoading: isLoadingFoods } = useQuery({
@@ -93,8 +106,13 @@ const InternalAddManualOrder = ({ reset }: { reset: () => void }) => {
       else target = "/";
 
       invalidateQueries();
+      void rememberOrderNumber(orderNumber);
       setOnDismiss(() => router.navigate(target));
-      setAlertMessage(`Comanda agregada: #${response.orderId}`);
+      setAlertMessage(
+        response.orderNumber
+          ? `Comanda agregada: #${response.orderNumber}`
+          : "Comanda agregada sin número",
+      );
       reset();
       regenerateKey();
     },
@@ -129,6 +147,7 @@ const InternalAddManualOrder = ({ reset }: { reset: () => void }) => {
       user_type: userType,
     };
     if (currentTable) otp.table = currentTable;
+    if (orderNumber.trim()) otp.order_number = orderNumber.trim();
     return otp;
   };
 
@@ -163,7 +182,7 @@ const InternalAddManualOrder = ({ reset }: { reset: () => void }) => {
 
   useEffect(() => {
     regenerateKey();
-  }, [currentTable, totalPrice, comment, userType, regenerateKey]);
+  }, [currentTable, orderNumber, totalPrice, comment, userType, regenerateKey]);
 
   const [modalVisible, setModalVisible] = useState<boolean>(false);
   const [paymentMethod, setPaymentMethod] = useState<PaymentType | "">("");
@@ -180,6 +199,8 @@ const InternalAddManualOrder = ({ reset }: { reset: () => void }) => {
         setPaymentMethod={setPaymentMethod}
         onConfirm={() => placeOrderMutation.mutate(buildOrder())}
         isLoading={placeOrderMutation.isPending}
+        orderNumber={orderNumber}
+        showOrderNumberWarning={true}
       />
       <View
         className={"flex-1"}
@@ -193,6 +214,8 @@ const InternalAddManualOrder = ({ reset }: { reset: () => void }) => {
           setCurrentTable={setCurrentTable}
           currentName={customerName}
           setCurrentName={setCustomerName}
+          orderNumber={orderNumber}
+          setOrderNumber={setOrderNumber}
         />
         <FoodPicker
           foods={Object.values(foods)}

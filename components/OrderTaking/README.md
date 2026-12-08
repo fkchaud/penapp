@@ -13,7 +13,7 @@ keys, but never decide the role: the route supplies `submitOrder` /
 
 | File | Exported symbol | Role |
 | --- | --- | --- |
-| `TableTopBar.tsx` | `TableTopBar` | Controlled `TopBar` with a free-text table input; no context, focus, or auto-selection. |
+| `TableTopBar.tsx` | `TableTopBar` | Controlled `TopBar` with a free-text table input and an optional ticket-number input; no context, focus, or auto-selection. |
 | `FoodPicker.tsx` | `FoodPicker` | Two-section (`Comida`, `Bebida`) `SectionList` of buyable items with per-item quantity steppers. |
 | `ConfirmBottomBar.tsx` | `ConfirmBottomBar` | `BottomBar` with comment input, running total, and cancel/continue actions. |
 | `ConfirmOrderModal.tsx` | `ConfirmOrderModal` | Checkout `Modal` showing the cart, payment-method radio group, and confirm action. |
@@ -38,13 +38,18 @@ comes from `@/hooks/useOrderForm`.
 | --- | --- | --- |
 | `currentTable` | `string` | yes |
 | `setCurrentTable` | `(table: string) => void` | yes |
+| `orderNumber` | `string` | no |
+| `setOrderNumber` | `(orderNumber: string) => void` | no |
 
-Renders `TopBar` → `Mesa` label → outlined `TextInput` (`label="Mesa:"`) whose
-value is `currentTable` and whose `onChangeText` is `setCurrentTable`. Fully
-controlled: no `useState`, `useEffect`, `useIsFocused`, or `ClientContext`. It
-never auto-selects a table; initial values come from `useOrderForm`'s
-`initialTable` (for example the client's table from `ClientContext` at the
-route level).
+Renders `TopBar` → `A nombre de:` input → a row with the `Mesa` outlined
+`TextInput` (`label="Mesa:"`, value `currentTable`) and, when `setOrderNumber`
+is provided, a second outlined `TextInput` (`label="Nº de pedido:"`, value
+`orderNumber ?? ""`) sharing the row. Fully controlled: no `useState`,
+`useEffect`, `useIsFocused`, or `ClientContext`. It never auto-selects a table;
+initial values come from `useOrderForm`'s `initialTable` (for example the
+client's table from `ClientContext` at the route level). The ticket-number
+inputs are used only by the manual cashier/chef order screen, so waiter and
+client flows keep the original single-table layout.
 
 ### `FoodPicker` — props `FoodPickerProps`
 
@@ -87,12 +92,20 @@ quantity source and the `add*ToOrder` callback.
 | `setPaymentMethod` | `(paymentMethod: PaymentType) => void` | yes |
 | `onConfirm` | `() => void` | yes |
 | `isLoading` | `boolean` | yes |
+| `orderNumber` | `string` | no |
+| `showOrderNumberWarning` | `boolean` | no |
 
 Payment radio options: `CASH` and `TRANSFER` always; `VOUCHER` only when
 `AuthContext.actingRole` is `Manager`, `Cashier`, or `Chef` (`UserRole` values).
 `selectedId` is bound to `paymentMethod`. A `TRANSFER` selection additionally
 renders `Alias: seminario.mendoza`. There is no `table` prop and no voucher
 table-number check.
+
+When `orderNumber` is non-empty the modal shows `Nº de pedido: <value>` with the
+cart summary. With `showOrderNumberWarning` (used by the manual cashier/chef
+screen) and an empty/whitespace number, it renders a red but non-blocking
+warning: the confirm button is unaffected (it only depends on
+`paymentMethod`).
 
 ### `OrderFormView` — props `OrderFormViewProps`
 
@@ -168,7 +181,12 @@ Buttons: `Anular pedido` (disabled while loading) and `No anular`.
 - **`TableTopBar` never auto-selects a table.** It is a plain controlled input,
   so a client route must pass `initialTable` explicitly; removal of the former
   `ClientContext`/focus-driven auto-selection means a missing initial value
-  leaves the field empty.
+  leaves the field empty. The ticket-number inputs are opt-in via
+  `setOrderNumber`; when omitted the component renders exactly as before.
+- **Ticket numbers are optional.** `ConfirmOrderModal` never blocks on
+  `orderNumber`; the warning is purely visual and only shown when the caller
+  opts in with `showOrderNumberWarning`. Cashier approval shows the same warning
+  outside this component.
 - **`ConfirmOrderModal` reads `AuthContext` but not `UserTypeContext`.** A null
   auth context (or any other role) hides `VOUCHER`; `CASH` and `TRANSFER` are
   always offered. `Cancelar`, `onDismiss`, and `onRequestClose` only call

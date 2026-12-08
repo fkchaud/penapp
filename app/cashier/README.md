@@ -1,6 +1,6 @@
 # Cashier Role (`cashier`)
 
-Cashier order board: approves or rejects newly placed orders and can start a manual order.
+Cashier order board: approves or rejects newly placed orders, assigning the physical ticket number, and can start a manual order.
 
 ## Overview
 
@@ -22,7 +22,7 @@ Parent: [app](../README.md)
 ### Module exports (`orders.tsx`)
 
 - `default CashierOrders` — route component; reads `useRouter`, passes `orderActionsBuilder`, status buckets and `beforeComponent` to `OrderListing`.
-- `ActionButton` — not exported. Props: `key: string`, `text: string`, `order: Order`, `targetStatus: OrderStatus`, `onFinishAction: () => void`.
+- `CashierOrderActions` — not exported. Props: `order: Order`, `onFinishAction: () => void`. Keyed by order id so its local ticket-number state survives the modal re-renders and remounts cleanly per order.
 
 ### `OrderListing` contract used here
 
@@ -31,16 +31,18 @@ Parent: [app](../README.md)
 
 ### API calls
 
-- `POST /api/orders/<id>/update_status` via `useApi().updateOrderStatus({ orderId: order.id, orderStatus })` — no `Idempotency-Key` header is passed.
+- `POST /api/orders/<id>/update_status` via `useApi().updateOrderStatus({ orderId: order.id, orderStatus, orderNumber })` — approval sends the trimmed ticket number; rejection omits `orderNumber` so the server keeps any stored value. No `Idempotency-Key` header is passed.
 - `GET /api/foods/` / `GET /api/drinks/` are not queried here; ordering happens on the manual-order route.
 
 ## Invariants
 
 - Status buckets are exact: active `["PLACED"]`, inactive `["ACCEPTED", "PREPARING", "PREPARED", "PICKED_UP", "REJECTED", "DELIVERED"]`.
 - `CANCELED` appears in neither bucket, so canceled orders are filtered out of both the active and the "Pasadas" sections.
-- Actions are returned only when `order && order.last_status?.status == "PLACED"`: "Aprobar pago" targets `"ACCEPTED"` (la caja verificó el pago), "Rechazar" targets `"REJECTED"`. Every other status yields an empty action array.
+- Actions are returned only when `order && order.last_status?.status === "PLACED"`: the panel shows a `Nº de pedido` input plus "Aprobar pago" (`ACCEPTED`, cashier verified payment) and "Rechazar" (`REJECTED`). Every other status yields an empty action array.
+- **Ticket number is optional.** The input starts with the order's stored `order_number`, otherwise with the suggestion from `useOrderNumberMemory` (last number entered by this cashier +1, read from AsyncStorage). An empty value shows a non-blocking red warning but never blocks approval.
+- **Memory advances only after success.** `rememberOrderNumber` runs in the approval mutation's `onSuccess`; a failed `updateOrderStatus` (which now throws) leaves the stored sequence untouched.
 - Both actions close the action modal through `onFinishAction` (`onActionClose`) on success **and** on error; `onActionClose` clears the selected order and invalidates `["orders"]`.
-- `ActionButton` disables and shows loading while its mutation is pending.
+- The buttons disable and show loading while their own mutation is pending; the sibling button is disabled while either request is in flight.
 - The screen adds an "Agregar pedido" button (`beforeComponent`) that navigates to `/add_manual_order`.
 - Orders are not scoped to a waiter or to the cashier role; the whole order table is fetched.
 
@@ -48,7 +50,7 @@ Parent: [app](../README.md)
 
 - HTTP: `GET /api/orders/` (10 s polling while focused; none on blur); `POST /api/orders/<id>/update_status` on approve/reject.
 - Cache: `["orders"]` invalidation via `OrderListing` (focus and modal actions).
-- Storage: none.
+- Storage: reads/writes `last_order_number:<staff name>` in `localStorage` (suggested ticket number).
 - Navigation: `router.navigate("/add_manual_order")`.
 - UI feedback: button loading state only; errors are logged with `console.error`.
 

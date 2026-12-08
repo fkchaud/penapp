@@ -85,7 +85,7 @@ const DisplayScreen = () => {
                 fontVariant: ["tabular-nums"],
               }}
             >
-              #{order.id}
+              #{order.order_number || order.id}
             </Text>
           </View>
         ))}

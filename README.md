@@ -31,8 +31,6 @@ roles: mozo, caja, cocina. Consume la API de `../penapi` vía rutas relativas
   la API (nginx). Sin `EXPO_PUBLIC_API_URL`.
 - `PAGE_SIZE = 2000` (backend) es el techo efectivo: la app lee solo la primera
   página (`getAny` sigue `response.data.results`).
-- `useApi.getOrders` arma el query string sin `&` entre `waiter` y `status`
-  (bug latente).
 - Stock se refresca por polling cada 10 s en `OrderListing`, sólo mientras la pantalla está enfocada (el drawer mantiene las pantallas montadas); no hay push.
 - El rol del usuario viene del token (backend), no del body; la UI usa
   `UserType` solo para mostrar/ocultar pantallas.
