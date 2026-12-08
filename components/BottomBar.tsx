@@ -11,7 +11,7 @@ export const BottomBar = ({
 }: PropsWithChildren<BottomBarProps>) => {
   return (
     <View
-      className={"p-3 border-t border-t-neutral-500 " + (className || "")}
+      className={"p-3 border-t bg-white border-t-neutral-500 " + (className || "")}
       {...props}
     >
       {children}

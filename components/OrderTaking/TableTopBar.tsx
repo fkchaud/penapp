@@ -1,4 +1,3 @@
-import { Text, View } from "react-native";
 import { TextInput } from "react-native-paper";
 import { TopBar } from "@/components/TopBar";
 
@@ -9,16 +8,25 @@ import { TopBar } from "@/components/TopBar";
 type TableTopBarProps = {
   currentTable: string;
   setCurrentTable: (table: string) => void;
+  currentName: string;
+  setCurrentName: (name: string) => void;
 };
 export const TableTopBar = ({
   currentTable,
   setCurrentTable,
+  currentName,
+  setCurrentName,
 }: TableTopBarProps) => {
   return (
     <TopBar>
-      <View className={"flex-row items-center"}>
-        <Text className={"flex-1 text-xl font-bold"}>Mesa</Text>
-      </View>
+      <TextInput
+        mode="outlined"
+        label="A nombre de:"
+        value={currentName}
+        onChangeText={setCurrentName}
+        style={{ marginBottom: 4 }}
+        error={!currentName}
+      />
       <TextInput
         mode="outlined"
         label="Mesa:"

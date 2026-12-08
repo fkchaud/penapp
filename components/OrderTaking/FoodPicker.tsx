@@ -98,7 +98,7 @@ export const FoodPicker = ({
         />
       )}
       renderSectionHeader={({ section: { title } }) => (
-        <Text className={"text-xl font-bold bg-[#f3f3f3DD] py-2 text-center"}>
+        <Text className={"text-xl font-bold py-2 text-center"}>
           {title}
         </Text>
       )}

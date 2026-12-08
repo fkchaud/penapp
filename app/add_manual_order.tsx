@@ -191,17 +191,9 @@ const InternalAddManualOrder = ({ reset }: { reset: () => void }) => {
         <TableTopBar
           currentTable={currentTable}
           setCurrentTable={setCurrentTable}
+          currentName={customerName}
+          setCurrentName={setCustomerName}
         />
-        <View style={{ paddingHorizontal: 8, paddingTop: 4 }}>
-          <TextInput
-            mode="outlined"
-            label="A nombre de..."
-            value={customerName}
-            onChangeText={setCustomerName}
-            style={{ marginBottom: 8 }}
-            error={!customerName}
-          />
-        </View>
         <FoodPicker
           foods={Object.values(foods)}
           drinks={Object.values(drinks)}

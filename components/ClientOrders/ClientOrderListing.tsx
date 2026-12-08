@@ -143,7 +143,7 @@ export const ClientOrderListing = ({
   );
 
   const withScroll = (content: ReactNode) => (
-    <View className="flex-1 bg-[#f7f3ee]">
+    <View className="flex-1">
       <ScrollView
         className="flex-1"
         contentInsetAdjustmentBehavior="automatic"

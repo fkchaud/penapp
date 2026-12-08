@@ -142,7 +142,7 @@ export const OrderListing = ({
         </Button>
         {inactiveOrders().length > 0 && (
           <View
-            className={`border-t border-t-black/50 ${hideInactive ? "" : "flex-1"}`}
+            className={`border-t border-t-black/50 bg-white ${hideInactive ? "" : "flex-1"}`}
           >
             <TouchableOpacity
               onPress={() => setHideInactive(!hideInactive)}

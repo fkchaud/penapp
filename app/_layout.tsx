@@ -10,7 +10,7 @@ import axios from "axios";
 import { PaperProvider, Portal, Snackbar } from "react-native-paper";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
-import { Theme } from "@/constants/Colors";
+import {Colors, Theme} from "@/constants/Colors";
 import {UserType, Waiter} from "@/types";
 import { useApi } from "@/hooks/useApi";
 import { ClientProvider, ClientContext, useClient } from "@/contexts/ClientContext";
@@ -216,7 +216,7 @@ const NAV_THEME = {
   ...DefaultTheme,
   colors: {
     ...DefaultTheme.colors,
-    // background: "#BF9682",
+    background: Colors.backgroundColor,
   },
 };
 

@@ -62,17 +62,9 @@ export const OrderFormView = ({
         <TableTopBar
           currentTable={form.currentTable}
           setCurrentTable={form.setCurrentTable}
+          currentName={form.customerName}
+          setCurrentName={form.setCustomerName}
         />
-        <View style={{ paddingHorizontal: 8, paddingTop: 4 }}>
-          <TextInput
-            mode="outlined"
-            label="A nombre de..."
-            value={form.customerName}
-            onChangeText={form.setCustomerName}
-            style={{ marginBottom: 8 }}
-            error={!form.customerName}
-          />
-        </View>
         <FoodPicker
           foods={foods}
           drinks={drinks}
