@@ -128,14 +128,12 @@ const Orders = () => {
       }
       orderActionsBuilder={getActions}
       activeOrderStatuses={[
-        "PLACED",
         "ACCEPTED",
         "PREPARING",
         "PREPARED",
         "PICKED_UP",
       ]}
       inactiveOrderStatuses={["REJECTED", "DELIVERED", "CANCELED"]}
-      getOrderParams={{ waiter: waiter.name }}
     />
   );
 };
