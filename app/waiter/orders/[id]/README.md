@@ -39,12 +39,12 @@ Parent: [waiter/orders](../README.md)
 ### React Query keys (en `OrderEditScreen`)
 
 - `["order", id]` → `loadOrder()`; `enabled: !!orderId` (sin `enabled: isFocused`).
-- `["foods"]` → `getFoods`; `["drinks"]` → `getDrinks`.
+- `["foods"]` → `getFoods`; `["drinks"]` → `getDrinks`; `["extras"]` → `getExtras`.
 
 ### API calls (vía `useApi`)
 
 - `GET /api/orders/<id>/` (`getOrder`).
-- `GET /api/foods/`, `GET /api/drinks/`.
+- `GET /api/foods/`, `GET /api/drinks/`, `GET /api/extras/`.
 - `PUT /api/orders/<id>/` (`updateOrder`) con `Idempotency-Key`.
 - `POST /api/orders/<id>/update_status` (`updateOrderStatus`, `{ status: "CANCELED" }`) con `Idempotency-Key`.
 
@@ -58,7 +58,7 @@ Parent: [waiter/orders](../README.md)
 
 - Guard: con `loading === true`, `ActivityIndicator`; cuando termina y no hay `waiter`, `router.replace("/")`; si no hay `id`, la ruta no renderiza. No hay timeout de 100 ms.
 - `useFocusRemount()` renueva la key al enfocarse; `OrderEditScreen` se monta con esa key, por lo que el formulario y las queries se reinician al volver a la pantalla.
-- `OrderEditScreen` muestra `ActivityIndicator` mientras cargan order/foods/drinks; el formulario no se renderiza sin pedido.
+- `OrderEditScreen` muestra `ActivityIndicator` mientras cargan order/foods/drinks/extras; el formulario no se renderiza sin pedido.
 - La hidratación usa `order.customer_name` para el campo "A nombre de..." (`useOrderForm.hydrateFromOrder`) y el draft enviado incluye `customer_name` (bug corregido). También se restauran mesa, comentario, método de pago y cantidades, prefiriendo el ítem del catálogo por `id`.
 - Hay **dos** instancias de `useIdemKey`: `saveIdem` y `cancelIdem`. Cada una regenera su clave justo antes de su propia mutación, de modo que guardar y cancelar no comparten clave de idempotencia.
 - "Continuar" se habilita con `totalPrice > 0 && !!customerName`; el botón "Anular" abre `CancelOrderModal` (confirmación reutilizada con la lista del cliente).
@@ -67,8 +67,8 @@ Parent: [waiter/orders](../README.md)
 
 ## Side Effects
 
-- HTTP: `GET /api/orders/<id>/`, `GET /api/foods/`, `GET /api/drinks/`; `PUT /api/orders/<id>/` al guardar; `POST /api/orders/<id>/update_status` al anular.
-- Cache: `OrderEditScreen` invalida `["order"]` (y por prefijo `["order", id]`), `["foods"]` y `["drinks"]` tras éxito o error. No invalida `["orders"]`: la lista se refresca por foco/polling.
+- HTTP: `GET /api/orders/<id>/`, `GET /api/foods/`, `GET /api/drinks/`, `GET /api/extras/`; `PUT /api/orders/<id>/` al guardar; `POST /api/orders/<id>/update_status` al anular.
+- Cache: `OrderEditScreen` invalida `["order"]` (y por prefijo `["order", id]`), `["foods"]`, `["drinks"]` y `["extras"]` tras éxito o error. No invalida `["orders"]`: la lista se refresca por foco/polling.
 - Storage: ninguno directo en esta ruta.
 - Navigation: `router.navigate("/waiter/orders")` instalado en `AlertContext.onDismiss` tras guardar o anular; `router.replace("/")` desde el guard.
 - UI feedback: "Comanda enviada", "Comanda anulada" o `"Error: <message>"`; errores también en `console.error`. Los botones reflejan `isPending`.

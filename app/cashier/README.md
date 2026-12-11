@@ -32,7 +32,7 @@ Parent: [app](../README.md)
 ### API calls
 
 - `POST /api/orders/<id>/update_status` via `useApi().updateOrderStatus({ orderId: order.id, orderStatus, orderNumber })` — approval sends the trimmed ticket number; rejection omits `orderNumber` so the server keeps any stored value. No `Idempotency-Key` header is passed.
-- `GET /api/foods/` / `GET /api/drinks/` are not queried here; ordering happens on the manual-order route.
+- `GET /api/foods/` / `GET /api/drinks/` / `GET /api/extras/` are not queried here; ordering happens on the manual-order route.
 
 ## Invariants
 

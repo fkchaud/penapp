@@ -1,107 +1,244 @@
-import { SectionList, Text, View } from "react-native";
-import { Divider, IconButton } from "react-native-paper";
-import { Item, QuantityByItem } from "@/types";
+import { useState } from "react";
+import { Pressable, SectionList, Text, View } from "react-native";
+import { Divider, Icon, IconButton } from "react-native-paper";
+import { Extra, Item, QuantityByExtra, QuantityByItem } from "@/types";
+
+/** Forma común mínima para pintar comidas, bebidas y agregados. */
+type PickerItem = {
+  id: number;
+  name: string;
+  price: number;
+  /** Sólo comidas/bebidas controlan stock; los agregados no lo tienen. */
+  remaining?: number;
+};
+
+type SectionKey = "food" | "drink" | "extra";
+
+type PickerSection = {
+  key: SectionKey;
+  title: string;
+  icon: string;
+  data: PickerItem[];
+  selectedCount: number;
+  trackStock: boolean;
+  quantityById: Map<number, number>;
+  addItemToOrder: (item: PickerItem, quantity: number) => void;
+};
+
+const quantityById = <T extends { id: number }>(map: Map<T, number>) =>
+  new Map([...map.entries()].map(([item, quantity]) => [item.id, quantity]));
+
+const totalSelected = <T,>(map: Map<T, number>) =>
+  [...map.values()].reduce((sum, quantity) => sum + quantity, 0);
 
 type BuyableItemProps = {
-  item: Item;
-  addItemToOrder: (item: Item, quantity: number) => void;
+  item: PickerItem;
+  addItemToOrder: (item: PickerItem, quantity: number) => void;
   quantity: number;
-  className?: string;
+  trackStock: boolean;
 };
+
 const BuyableItem = ({
   item,
   addItemToOrder,
   quantity,
-  className,
-  ...props
+  trackStock,
 }: BuyableItemProps) => {
-  const disabled = item.remaining <= 0;
+  const soldOut = trackStock && (item.remaining ?? 0) <= 0;
+  const atMax = trackStock && quantity + 1 > (item.remaining ?? 0);
 
   return (
     <View
-      className={`${className || ""} ${disabled ? "opacity-50" : ""} flex-row items-center px-3 py-1`}
-      {...props}
+      className={`flex-row items-center px-3 py-2 ${
+        soldOut
+          ? "opacity-40"
+          : quantity > 0
+            ? "bg-amber-50/60"
+            : ""
+      }`}
     >
-      <View className={"flex-1"}>
-        <Text>{item.name}</Text>
-        <Text className={"text-neutral-500 text-sm"}>
-          ${item.price} | Quedan {item.remaining}
+      <View className={"flex-1 pr-2"}>
+        <Text className={"text-[15px] font-medium text-stone-800"}>
+          {item.name}
+        </Text>
+        <Text className={"text-xs text-stone-500"}>
+          {item.price > 0 ? `$${item.price}` : "Sin cargo"}
+          {trackStock ? ` · Quedan ${item.remaining ?? 0}` : ""}
         </Text>
       </View>
-      <View>
-        <View className={"flex-row items-center"}>
-          <IconButton
-            size={10}
-            icon={"minus"}
-            mode={"contained-tonal"}
-            onPress={() => {
-              addItemToOrder(item, quantity - 1);
-            }}
-            disabled={disabled}
-          />
-          <Text>{quantity}</Text>
-          <IconButton
-            size={10}
-            icon={"plus"}
-            mode={"contained-tonal"}
-            onPress={() => {
-              addItemToOrder(item, quantity + 1);
-            }}
-            disabled={disabled || quantity + 1 > item.remaining}
-          />
-        </View>
+      <View className={"flex-row items-center"}>
+        <IconButton
+          size={16}
+          icon={"minus"}
+          mode={quantity > 0 ? "contained-tonal" : "outlined"}
+          onPress={() => addItemToOrder(item, quantity - 1)}
+          disabled={soldOut || quantity <= 0}
+          style={{ marginHorizontal: 0, marginVertical: 0 }}
+          accessibilityLabel={`Quitar uno de ${item.name}`}
+        />
+        <Text className={"w-8 text-center text-base font-bold text-stone-800"}>
+          {quantity}
+        </Text>
+        <IconButton
+          size={16}
+          icon={"plus"}
+          mode={"contained-tonal"}
+          onPress={() => addItemToOrder(item, quantity + 1)}
+          disabled={soldOut || atMax}
+          style={{ marginHorizontal: 0, marginVertical: 0 }}
+          accessibilityLabel={`Agregar uno de ${item.name}`}
+        />
       </View>
     </View>
   );
 };
+
+type SectionHeaderProps = {
+  section: PickerSection;
+  collapsed: boolean;
+  onToggle: () => void;
+};
+
+const SectionHeader = ({ section, collapsed, onToggle }: SectionHeaderProps) => (
+  <Pressable
+    onPress={onToggle}
+    accessibilityRole={"button"}
+    accessibilityState={{ expanded: !collapsed }}
+    className={
+      "flex-row items-center gap-2 border-y border-stone-200 bg-stone-100 px-3 py-2.5"
+    }
+  >
+    <Icon
+      source={collapsed ? "chevron-right" : "chevron-down"}
+      size={22}
+      color="#78716c"
+    />
+    <Icon source={section.icon} size={19} color="#95342C" />
+    <Text className={"flex-1 text-lg font-bold text-stone-800"}>
+      {section.title}
+    </Text>
+    {section.selectedCount > 0 && (
+      <View className={"rounded-full bg-amber-600 px-2 py-0.5"}>
+        <Text className={"text-xs font-bold text-white"}>
+          {section.selectedCount}
+        </Text>
+      </View>
+    )}
+  </Pressable>
+);
+
 type FoodPickerProps = {
   foods: Item[];
   drinks: Item[];
+  extras: Extra[];
   foodToOrder: QuantityByItem;
   drinksToOrder: QuantityByItem;
+  extrasToOrder: QuantityByExtra;
   addFoodToOrder: (item: Item, quantity: number) => void;
   addDrinksToOrder: (item: Item, quantity: number) => void;
+  addExtraToOrder: (item: Extra, quantity: number) => void;
 };
+
 export const FoodPicker = ({
   foods,
   drinks,
+  extras,
   addFoodToOrder,
   addDrinksToOrder,
+  addExtraToOrder,
   foodToOrder,
   drinksToOrder,
+  extrasToOrder,
 }: FoodPickerProps) => {
-  const foodToOrderObj: { [id: number]: number } = Object.fromEntries(
-    [...foodToOrder.entries()].map(([item, qty]) => [item.id, qty]),
-  );
-  const drinksToOrderObj: { [id: number]: number } = Object.fromEntries(
-    [...drinksToOrder.entries()].map(([item, qty]) => [item.id, qty]),
-  );
+  const [collapsed, setCollapsed] = useState<Record<SectionKey, boolean>>({
+    food: false,
+    drink: false,
+    extra: false,
+  });
+  const toggle = (key: SectionKey) =>
+    setCollapsed((prev) => ({ ...prev, [key]: !prev[key] }));
+
+  const sections: PickerSection[] = [
+    {
+      key: "food",
+      title: "Comida",
+      icon: "silverware-fork-knife",
+      data: foods,
+      selectedCount: totalSelected(foodToOrder),
+      trackStock: true,
+      quantityById: quantityById(foodToOrder),
+      addItemToOrder: (item, quantity) =>
+        addFoodToOrder(item as Item, quantity),
+    },
+    {
+      key: "drink",
+      title: "Bebida",
+      icon: "cup-outline",
+      data: drinks,
+      selectedCount: totalSelected(drinksToOrder),
+      trackStock: true,
+      quantityById: quantityById(drinksToOrder),
+      addItemToOrder: (item, quantity) =>
+        addDrinksToOrder(item as Item, quantity),
+    },
+  ];
+
+  if (extras.length > 0) {
+    sections.push({
+      key: "extra",
+      title: "Agregados",
+      icon: "plus-circle-outline",
+      data: extras,
+      selectedCount: totalSelected(extrasToOrder),
+      trackStock: false,
+      quantityById: quantityById(extrasToOrder),
+      addItemToOrder: (item, quantity) =>
+        addExtraToOrder(item as Extra, quantity),
+    });
+  }
+
+  // Colapsar = dejar la sección sin datos; el header de SectionList se sigue
+  // renderizando aunque `data` esté vacío.
+  const visibleSections = sections.map((section) => ({
+    ...section,
+    data: collapsed[section.key] ? [] : section.data,
+  }));
 
   return (
     <SectionList
-      sections={[
-        { title: "Comida", data: foods },
-        { title: "Bebida", data: drinks },
-      ]}
+      sections={visibleSections}
+      keyExtractor={(item, index) => `${index}-${item.id}`}
+      stickySectionHeadersEnabled={false}
       renderItem={({ item, section }) => (
         <BuyableItem
-          key={`${section.title === "Comida" ? "F" : "D"}${item.id}`}
           item={item}
-          quantity={
-            section.title === "Comida"
-              ? foodToOrder.get(item) || foodToOrderObj[item.id] || 0
-              : drinksToOrder.get(item) || drinksToOrderObj[item.id] || 0
-          }
-          addItemToOrder={
-            section.title === "Comida" ? addFoodToOrder : addDrinksToOrder
-          }
+          quantity={section.quantityById.get(item.id) ?? 0}
+          addItemToOrder={section.addItemToOrder}
+          trackStock={section.trackStock}
         />
       )}
-      renderSectionHeader={({ section: { title } }) => (
-        <Text className={"text-xl font-bold py-2 text-center"}>
-          {title}
-        </Text>
+      renderSectionHeader={({ section }) => (
+        <SectionHeader
+          section={section}
+          collapsed={collapsed[section.key]}
+          onToggle={() => toggle(section.key)}
+        />
       )}
+      renderSectionFooter={({ section }) => {
+        if (collapsed[section.key]) return null;
+        if (section.data.length === 0) {
+          return (
+            <Text
+              className={
+                "bg-stone-50 px-4 py-3 text-sm italic text-stone-400"
+              }
+            >
+              Sin ítems cargados.
+            </Text>
+          );
+        }
+        return <View className={"h-2 bg-stone-50"} />;
+      }}
       ItemSeparatorComponent={Divider}
     />
   );

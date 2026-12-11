@@ -1,11 +1,14 @@
 import { useCallback, useMemo, useState } from "react";
 
 import {
+  Extra,
+  ExtraById,
   Item,
   ItemById,
   Order,
   OrderDraft,
   PaymentType,
+  QuantityByExtra,
   QuantityByItem,
 } from "@/types";
 
@@ -20,10 +23,17 @@ export type OrderForm = {
   setPaymentMethod: (payment: PaymentType) => void;
   foodToOrder: QuantityByItem;
   drinksToOrder: QuantityByItem;
+  extrasToOrder: QuantityByExtra;
   addFoodToOrder: (food: Item, quantity: number) => void;
   addDrinkToOrder: (drink: Item, quantity: number) => void;
+  addExtraToOrder: (extra: Extra, quantity: number) => void;
   totalPrice: number;
-  hydrateFromOrder: (order: Order, foods: ItemById, drinks: ItemById) => void;
+  hydrateFromOrder: (
+    order: Order,
+    foods: ItemById,
+    drinks: ItemById,
+    extras: ExtraById,
+  ) => void;
   toDraft: () => OrderDraft;
   reset: () => void;
 };
@@ -45,6 +55,7 @@ export const useOrderForm = ({
   const [paymentMethod, setPaymentMethod] = useState<PaymentType | "">("");
   const [foodToOrder, setFoodToOrder] = useState<QuantityByItem>(new Map());
   const [drinksToOrder, setDrinksToOrder] = useState<QuantityByItem>(new Map());
+  const [extrasToOrder, setExtrasToOrder] = useState<QuantityByExtra>(new Map());
 
   const addFoodToOrder = useCallback((food: Item, quantity: number) => {
     setFoodToOrder((prev) => {
@@ -64,6 +75,15 @@ export const useOrderForm = ({
     });
   }, []);
 
+  const addExtraToOrder = useCallback((extra: Extra, quantity: number) => {
+    setExtrasToOrder((prev) => {
+      const next = new Map(prev);
+      if (quantity > 0) next.set(extra, quantity);
+      else next.delete(extra);
+      return next;
+    });
+  }, []);
+
   const totalPrice = useMemo(() => {
     let price = 0;
     foodToOrder.forEach((qty, food) => {
@@ -72,11 +92,14 @@ export const useOrderForm = ({
     drinksToOrder.forEach((qty, drink) => {
       price += drink.price * qty;
     });
+    extrasToOrder.forEach((qty, extra) => {
+      price += extra.price * qty;
+    });
     return price;
-  }, [foodToOrder, drinksToOrder]);
+  }, [foodToOrder, drinksToOrder, extrasToOrder]);
 
   const hydrateFromOrder = useCallback(
-    (order: Order, foods: ItemById, drinks: ItemById) => {
+    (order: Order, foods: ItemById, drinks: ItemById, extras: ExtraById) => {
       setFoodToOrder(
         new Map(
           order.foods.map((ordered) => [
@@ -89,6 +112,14 @@ export const useOrderForm = ({
         new Map(
           order.drinks.map((ordered) => [
             drinks[ordered.drink.id] ?? ordered.drink,
+            ordered.quantity,
+          ]),
+        ),
+      );
+      setExtrasToOrder(
+        new Map(
+          (order.extras ?? []).map((ordered) => [
+            extras[ordered.extra.id] ?? ordered.extra,
             ordered.quantity,
           ]),
         ),
@@ -113,10 +144,22 @@ export const useOrderForm = ({
         id: drink.id,
         quantity,
       })),
+      extras: [...extrasToOrder.entries()].map(([extra, quantity]) => ({
+        id: extra.id,
+        quantity,
+      })),
       payment_type: paymentMethod as PaymentType,
       comment,
     }),
-    [currentTable, customerName, foodToOrder, drinksToOrder, paymentMethod, comment],
+    [
+      currentTable,
+      customerName,
+      foodToOrder,
+      drinksToOrder,
+      extrasToOrder,
+      paymentMethod,
+      comment,
+    ],
   );
 
   const reset = useCallback(() => {
@@ -126,6 +169,7 @@ export const useOrderForm = ({
     setPaymentMethod("");
     setFoodToOrder(new Map());
     setDrinksToOrder(new Map());
+    setExtrasToOrder(new Map());
   }, [initialTable, initialCustomerName]);
 
   return {
@@ -139,8 +183,10 @@ export const useOrderForm = ({
     setPaymentMethod,
     foodToOrder,
     drinksToOrder,
+    extrasToOrder,
     addFoodToOrder,
     addDrinkToOrder,
+    addExtraToOrder,
     totalPrice,
     hydrateFromOrder,
     toDraft,

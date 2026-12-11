@@ -8,10 +8,12 @@ import {
 import { useIsFocused } from "expo-router";
 import { useApi } from "@/hooks/useApi";
 import {
+  Extra,
   Item,
   ItemById,
   OrderToPlace,
   PaymentType,
+  QuantityByExtra,
   QuantityByItem,
   UserType,
 } from "@/types";
@@ -35,7 +37,7 @@ const InternalAddManualOrder = ({ reset }: { reset: () => void }) => {
   ) as AlertContextType;
   const { userType } = useContext(UserTypeContext) as UserTypeContextType;
   const isFocused = useIsFocused();
-  const { getDrinks, getFoods, placeOrder } = useApi();
+  const { getDrinks, getFoods, getExtras, placeOrder } = useApi();
 
   const [customerName, setCustomerName] = useState<string>("");
   const [currentTable, setCurrentTable] = useState<string>("");
@@ -70,10 +72,18 @@ const InternalAddManualOrder = ({ reset }: { reset: () => void }) => {
     enabled: isFocused,
   });
 
+  // Use React Query for fetching extras (no stock)
+  const { data: extrasData, isLoading: isLoadingExtras } = useQuery({
+    queryKey: ["extras"],
+    queryFn: getExtras,
+    enabled: isFocused,
+  });
+
   const queryClient = useQueryClient();
   const invalidateQueries = () => {
     queryClient.invalidateQueries({ queryKey: ["foods"] });
     queryClient.invalidateQueries({ queryKey: ["drinks"] });
+    queryClient.invalidateQueries({ queryKey: ["extras"] });
   };
   useEffect(() => {
     invalidateQueries();
@@ -94,6 +104,8 @@ const InternalAddManualOrder = ({ reset }: { reset: () => void }) => {
         return acc;
       }, {})
     : {};
+
+  const extras: Extra[] = extrasData ?? [];
 
   // Use React Query mutation for placing orders
   const placeOrderMutation = useMutation({
@@ -142,6 +154,10 @@ const InternalAddManualOrder = ({ reset }: { reset: () => void }) => {
         id: drink.id,
         quantity,
       })),
+      extras: [...extrasToOrder.entries()].map(([extra, quantity]) => ({
+        id: extra.id,
+        quantity,
+      })),
       payment_type: paymentMethod,
       comment: comment,
       user_type: userType,
@@ -172,12 +188,26 @@ const InternalAddManualOrder = ({ reset }: { reset: () => void }) => {
         return newDrinksToOrder;
       });
   };
+  const [extrasToOrder, setExtrasToOrder] = useState<QuantityByExtra>(new Map());
+  const addExtraToOrder = (extra: Extra, quantity: number) => {
+    if (quantity > 0)
+      setExtrasToOrder(new Map(extrasToOrder).set(extra, quantity));
+    else
+      setExtrasToOrder((prevExtrasToOrder) => {
+        const newExtrasToOrder = new Map(prevExtrasToOrder);
+        newExtrasToOrder.delete(extra);
+        return newExtrasToOrder;
+      });
+  };
   let totalPrice = 0;
   foodToOrder.forEach((qty, food) => {
     totalPrice += food.price * qty;
   });
   drinksToOrder.forEach((qty, drink) => {
     totalPrice += drink.price * qty;
+  });
+  extrasToOrder.forEach((qty, extra) => {
+    totalPrice += extra.price * qty;
   });
 
   useEffect(() => {
@@ -194,6 +224,7 @@ const InternalAddManualOrder = ({ reset }: { reset: () => void }) => {
         setModalVisible={setModalVisible}
         foodToOrder={foodToOrder}
         drinksToOrder={drinksToOrder}
+        extrasToOrder={extrasToOrder}
         totalPrice={totalPrice}
         paymentMethod={paymentMethod}
         setPaymentMethod={setPaymentMethod}
@@ -220,10 +251,13 @@ const InternalAddManualOrder = ({ reset }: { reset: () => void }) => {
         <FoodPicker
           foods={Object.values(foods)}
           drinks={Object.values(drinks)}
+          extras={extras}
           foodToOrder={foodToOrder}
           drinksToOrder={drinksToOrder}
+          extrasToOrder={extrasToOrder}
           addFoodToOrder={addFoodToOrder}
           addDrinksToOrder={addDrinkToOrder}
+          addExtraToOrder={addExtraToOrder}
         />
         <ConfirmBottomBar
           commentInputRef={commentInputRef}

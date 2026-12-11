@@ -140,6 +140,19 @@ export const OrderCard = ({
             </Text>
           ))}
         </View>
+        {(order.extras ?? []).length > 0 && (
+          <View
+            className={
+              "pt-0.5 pb-1 px-1 bg-amber-200/40 flex-auto justify-center"
+            }
+          >
+            {(order.extras ?? []).map((extra) => (
+              <Text key={extra.extra.id}>
+                - {extra.quantity}x {extra.extra.name}
+              </Text>
+            ))}
+          </View>
+        )}
       </View>
       <View
         className={`py-1 px-1 border-t border-t-cyan-800/60 ${statusLabel?.className || ""}`}

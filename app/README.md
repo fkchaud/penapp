@@ -8,12 +8,12 @@ Route tree, root providers and shared runtime state for PeñApp (Expo Router v4,
 | --- | --- |
 | `_layout.tsx` | Provider stack, auth/waiter/user-type/alert contexts, axios interceptors, drawer and Snackbar. |
 | `index.tsx` | Login de staff ("Entrar") y "Entrar como cliente"; redirige según la sesión hidratada. |
-| `add_manual_order.tsx` | Pedido manual de Caja/Cocina; mantiene su propio formulario, no usa los componentes compartidos de pedidos. |
+| `add_manual_order.tsx` | Pedido manual de Caja/Cocina; mantiene su propio formulario (comidas, bebidas y agregados), no usa los componentes compartidos de pedidos. |
 | `waiter/` | Mozo: tomar pedido, lista y edición (rutas exclusivas). |
 | `client/` | Cliente: hacer pedido, "Mis pedidos" y edición (rutas exclusivas). |
 | `cashier/` | Caja: "Aprobar pago" / "Rechazar" sobre pedidos `PLACED`. |
 | `chef/` | Cocina: iniciar preparación, marcar bebidas/comida listas, retirado. |
-| `admin/` | Alta de staff, comidas y bebidas (solo manager). |
+| `admin/` | Alta de staff, comidas, bebidas y agregados (solo manager). |
 | `display.tsx` | Pantalla TV (solo manager). |
 | `logout.tsx` | Pantalla de confirmación previa al cierre de sesión de staff y de cliente; si es cliente muestra un cartel rojo en negrita advirtiendo que perderá sus pedidos. |
 
@@ -38,7 +38,7 @@ Semántica de negocio: `PLACED` = pedido tomado, pago pendiente; `ACCEPTED` = la
 | `/client/order` | `client/order.tsx` | `ClientOrder` |
 | `/client/orders` | `client/orders/index.tsx` | `ClientOrders` |
 | `/client/orders/[id]/edit` | `client/orders/[id]/edit.tsx` | `ClientEditOrder` |
-| `/admin`, `/admin/staff`, `/admin/foods`, `/admin/drinks` | `admin/*` | — |
+| `/admin`, `/admin/staff`, `/admin/foods`, `/admin/drinks`, `/admin/extras` | `admin/*` | — |
 | `/logout` | `logout.tsx` | `Logout` |
 
 ### Module exports (`_layout.tsx`)
@@ -68,7 +68,7 @@ Semántica de negocio: `PLACED` = pedido tomado, pago pendiente; `ACCEPTED` = la
 | `admin/index` | Admin | `isManager` |
 | `display` | Pantalla TV | `isManager` |
 | `logout` | Cerrar sesión | always |
-| `waiter/orders/[id]/edit`, `client/orders/[id]/edit`, `admin/staff`, `admin/foods`, `admin/drinks` | — | hidden (`drawerItemStyle.display = "none"`) |
+| `waiter/orders/[id]/edit`, `client/orders/[id]/edit`, `admin/staff`, `admin/foods`, `admin/drinks`, `admin/extras` | — | hidden (`drawerItemStyle.display = "none"`) |
 
 Las pantallas de edición están ocultas en el drawer; se alcanzan por navegación desde las listas.
 
@@ -88,14 +88,14 @@ Los guards esperan `loading === false` antes de redirigir. El efecto de exclusiv
 
 ### React Query keys used in this tree
 
-- `["foods"]`, `["drinks"]` — catálogos (pedido manual y, vía componentes compartidos, crear/editar pedido).
+- `["foods"]`, `["drinks"]`, `["extras"]` — catálogos (pedido manual, admin y, vía componentes compartidos, crear/editar pedido).
 - `["orders", getOrderParams]` — listas (`OrderListing`).
 - `["order", id]` — edición de mozo; `["client_order", id]` — edición de cliente.
 - Root `QueryClient`: `staleTime: 1000 * 60 * 5`, `retry: 1`; sin `refetchInterval` global. `OrderListing` consulta cada 10 s solo mientras la pantalla está enfocada; las pantallas compartidas de pedido no usan `enabled: isFocused` (invalida catálogos al enfocarse).
 
 ### API endpoints reached from this subtree
 
-`GET /api/staff/`, `POST /api/auth/login/`, `GET /api/waiters/`, `GET /api/foods/`, `GET /api/drinks/`, `GET /api/orders/` (+ `?waiter=`, `?customer_id=`, `?status=`), `GET /api/orders/<id>/`, `GET /api/orders/<id>/?customer_id=`, `POST /api/place_order/`, `PUT /api/orders/<id>/`, `POST /api/orders/<id>/cancel/`, `POST /api/orders/<id>/update_status`.
+`GET /api/staff/`, `POST /api/auth/login/`, `GET /api/waiters/`, `GET /api/foods/`, `GET /api/drinks/`, `GET /api/extras/`, `GET /api/orders/` (+ `?waiter=`, `?customer_id=`, `?status=`), `GET /api/orders/<id>/`, `GET /api/orders/<id>/?customer_id=`, `POST /api/place_order/`, `PUT /api/orders/<id>/`, `POST /api/orders/<id>/cancel/`, `POST /api/orders/<id>/update_status`.
 
 `Idempotency-Key` lo envían `placeOrder`, `updateOrder` (PUT) y `cancelClientOrder` (POST `/cancel/`). Los botones de estado de `OrderListing` no envían esa cabecera.
 
@@ -117,7 +117,7 @@ Los guards esperan `loading === false` antes de redirigir. El efecto de exclusiv
 
 - Storage: claves `client_*`, `waiter_obj`, `auth_token`/`auth_user`, `last_order_number:<staff name>`; `logout` y la confirmación de `/logout` limpian las correspondientes (la memoria del talonario persiste); el interceptor de respuesta fuerza logout en 401.
 - HTTP: catálogos y mutaciones de pedidos desde las rutas de pedido; listas polled cada 10 s por `OrderListing` solo enfocada; cambios de estado desde las pantallas de caja/cocina/mozo; `getStaff()` en el inicio sin sesión.
-- Cache: invalidación de `["foods"]`/`["drinks"]` desde las pantallas de pedido; `["orders"]` desde `OrderListing` y desde la cancelación del cliente; la edición invalida su propia query (`["order", id]` o `["client_order", id]`) y los catálogos.
+- Cache: invalidación de `["foods"]`/`["drinks"]`/`["extras"]` desde las pantallas de pedido; `["orders"]` desde `OrderListing` y desde la cancelación del cliente; la edición invalida su propia query (`["order", id]` o `["client_order", id]`) y los catálogos.
 - Navigation: `router.replace` en los guards y en `index.tsx`; `router.navigate` hacia las listas, edición, pedido manual y cierre de sesión.
 - UI feedback: Snackbar (`"Comanda enviada: #id"`, `"Pedido #id realizado. Acercate a pagar a la caja."`, `"Comanda enviada"`, `"Pedido actualizado"`, `"Pedido cancelado"`, `"Comanda anulada"`, `"Error: …"`); errores también van a `console.error`.
 

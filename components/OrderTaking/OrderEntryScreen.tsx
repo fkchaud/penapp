@@ -6,7 +6,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useApi } from "@/hooks/useApi";
 import { useIdemKey } from "@/hooks/useIdemKey";
 import { useOrderForm } from "@/hooks/useOrderForm";
-import { Item, ItemById, OrderDraft } from "@/types";
+import { Extra, Item, ItemById, OrderDraft } from "@/types";
 import { OrderFormView } from "@/components/OrderTaking/OrderFormView";
 
 export type OrderEntryScreenProps = {
@@ -37,13 +37,14 @@ export const OrderEntryScreen = ({
     initialTable,
     initialCustomerName,
   });
-  const { getFoods, getDrinks } = useApi();
+  const { getFoods, getDrinks, getExtras } = useApi();
   const queryClient = useQueryClient();
   const { idemKey, regenerateKey } = useIdemKey();
 
   const invalidateItems = useCallback(() => {
     void queryClient.invalidateQueries({ queryKey: ["foods"] });
     void queryClient.invalidateQueries({ queryKey: ["drinks"] });
+    void queryClient.invalidateQueries({ queryKey: ["extras"] });
   }, [queryClient]);
 
   useFocusEffect(
@@ -64,6 +65,10 @@ export const OrderEntryScreen = ({
     queryKey: ["drinks"],
     queryFn: getDrinks,
   });
+  const { data: extrasData, isLoading: isLoadingExtras } = useQuery({
+    queryKey: ["extras"],
+    queryFn: getExtras,
+  });
 
   const foods: ItemById = (foodsData ?? []).reduce((acc: ItemById, f: Item) => {
     acc[f.id] = f;
@@ -76,6 +81,7 @@ export const OrderEntryScreen = ({
     },
     {},
   );
+  const extras: Extra[] = extrasData ?? [];
 
   const mutation = useMutation({
     mutationFn: (draft: OrderDraft) =>
@@ -93,7 +99,7 @@ export const OrderEntryScreen = ({
     },
   });
 
-  if (isLoadingFoods || isLoadingDrinks) {
+  if (isLoadingFoods || isLoadingDrinks || isLoadingExtras) {
     return <ActivityIndicator size="large" />;
   }
 
@@ -102,6 +108,7 @@ export const OrderEntryScreen = ({
       form={form}
       foods={Object.values(foods)}
       drinks={Object.values(drinks)}
+      extras={extras}
       cancelText={"Limpiar"}
       onCancel={reset}
       onConfirm={() => mutation.mutate(form.toDraft())}

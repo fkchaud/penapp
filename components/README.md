@@ -10,7 +10,7 @@
 
 | File | Export | Role |
 | --- | --- | --- |
-| `OrderCard.tsx` | `OrderCard`, `StatusLabel`, `PaymentMethodLabel`, `PaymentMethodIcon` | Compact read-only summary card for one `Order`: ticket number (`order_number`, falling back to `id`), customer/waiter, table, food/drink lines, comment, total, payment icon, status chip, and a client-only payment reminder. Also exports the payment label/icon maps reused by the client card. |
+| `OrderCard.tsx` | `OrderCard`, `StatusLabel`, `PaymentMethodLabel`, `PaymentMethodIcon` | Compact read-only summary card for one `Order`: ticket number (`order_number`, falling back to `id`), customer/waiter, table, food/drink/extra lines, comment, total, payment icon, status chip, and a client-only payment reminder. Also exports the payment label/icon maps reused by the client card. |
 | `OrderListing.tsx` | `OrderListing`, `OrderActionsBuilder` (type) | Staff listing: owns the orders query, splits active vs. past orders by caller-provided status arrays, and opens a modal with `OrderCard` plus caller-built actions. |
 | `OrderMasonry.tsx` | `OrderMasonry` (default) | Responsive `FlashList` masonry grid of tappable `OrderCard`s with pull-to-refresh. |
 | `ClientOrders/clientOrderStatus.ts` | `ClientStatusMeta` (type), `CLIENT_STATUS_META`, `CLIENT_ACTIVE_STATUSES`, `CLIENT_INACTIVE_STATUSES`, `CLIENT_PROGRESS_STEPS`, `clientProgressIndex` | Client-only presentation metadata: labels, icons, colors, status messages, buckets and progress mapping. |
@@ -44,7 +44,8 @@ Additional props are spread onto the root `View` via an untyped `...props` rest.
 This compact card is used by the staff listing; the client uses
 `ClientOrderCard` instead. `OrderCard` reads `ClientContext` and appends a
 "Acercate a pagar a la caja" message for `PLACED` orders when a client session
-exists.
+exists. Item lines render foods, then drinks, then an extra block only when
+`order.extras` has entries.
 
 Also exported from `OrderCard.tsx`:
 
@@ -119,8 +120,9 @@ Remaining props are spread onto the root `View`.
 - **`OrderCard` is null-safe only at the top level.** It returns `null` when
   `order` is falsy; past that guard it dereferences `order.last_status.status`,
   `order.foods`, `order.drinks`, `order.payment_type`, and `order.total_price`
-  unconditionally. `order.customer_name`, `order.waiter`, `order.table`, and
-  `order.comment` are guarded individually; the header prefers
+  unconditionally; `order.extras` is read defensively as `?? []` for orders
+  serialized before the field existed. `order.customer_name`, `order.waiter`,
+  `order.table`, and `order.comment` are guarded individually; the header prefers
   `customer_name` over `waiter.name`. `table` is a plain string from the API.
 - **The client payment reminder lives in `OrderCard`.** It is derived from
   `ClientContext` and `PLACED`, not passed by callers. The client no longer

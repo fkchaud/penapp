@@ -48,6 +48,14 @@ export type Item = {
   units_per_pack?: number;
 };
 
+/** Agregado global del pedido (mayonesa, sal, hielo...). No tiene stock. */
+export type Extra = {
+  id: number;
+  name: string;
+  price: number;
+  icon?: string;
+};
+
 export type Table = { number: number };
 ```
 
@@ -63,6 +71,7 @@ export type OrderDraft = {
   customer_name: string;
   food: { id: number; quantity: number }[];
   drinks: { id: number; quantity: number }[];
+  extras: { id: number; quantity: number }[];
   payment_type: PaymentType;
   comment: string;
 };
@@ -78,6 +87,7 @@ export type OrderToPlace = {
   order_number?: string;
   food?: { id: number; quantity: number }[];
   drinks?: { id: number; quantity: number }[];
+  extras?: { id: number; quantity: number }[];
   payment_type: PaymentType;
   comment?: string;
   user_type: UserType;
@@ -103,6 +113,7 @@ export type Order = {
   are_food_ready: boolean;
   drinks: OrderedDrinks[];
   are_drinks_ready: boolean;
+  extras: OrderedExtra[];
   table?: string;
   customer_id?: string;
   customer_name?: string;
@@ -114,9 +125,9 @@ export type Order = {
 };
 ```
 
-`OrderedFood { food: Item; quantity: number }` and `OrderedDrinks { drink: Item; quantity: number }`
-are declared but **not exported**; they are only reachable through `Order["foods"]` /
-`Order["drinks"]`.
+`OrderedFood { food: Item; quantity: number }`, `OrderedDrinks { drink: Item; quantity: number }`
+and `OrderedExtra { extra: Extra; quantity: number }` are declared but **not exported**;
+they are only reachable through `Order["foods"]` / `Order["drinks"]` / `Order["extras"]`.
 
 ### Enums and lookup
 
@@ -154,7 +165,9 @@ manager role to `UserType.Cashier`.
 
 ```ts
 export type ItemById = { [id: number]: Item };
+export type ExtraById = { [id: number]: Extra };
 export type QuantityByItem = Map<Item, number>;
+export type QuantityByExtra = Map<Extra, number>;
 ```
 
 ## Invariants
@@ -179,14 +192,16 @@ export type QuantityByItem = Map<Item, number>;
 4. **`last_status.created_at` is an unvalidated `string`.** No `Date`, no ISO narrowing; any
    string from the server is accepted.
 5. **`OrderToPlace` has asymmetric optionality.** `waiter`, `customer_id`, `customer_name`,
-   `customer_whatsapp`, `table`, `order_number`, `food`, `drinks`, and `comment` are optional;
-   `payment_type` and `user_type` are required. `table` is a bare `string` (while the legacy
-   `Table` entity is `{ number: number }`), so read and write shapes must not be conflated.
-   `order_number` doubles as the visible identifier; `id` remains the technical key.
+   `customer_whatsapp`, `table`, `order_number`, `food`, `drinks`, `extras`, and `comment`
+   are optional; `payment_type` and `user_type` are required. `table` is a bare `string`
+   (while the legacy `Table` entity is `{ number: number }`), so read and write shapes must
+   not be conflated. `order_number` doubles as the visible identifier; `id` remains the
+   technical key.
 6. **`OrderDraft` is role-free and form-shaped.** Its `table` and `customer_name` are
-   required strings (the form can hold `""`), its item arrays are required, and it has no
-   `waiter`, `customer_id`, `customer_whatsapp`, or `user_type`. It is not sent directly to
-   the API: callers spread it into an `OrderToPlace` and add those fields.
+   required strings (the form can hold `""`), its `food`/`drinks`/`extras` arrays are
+   required, and it has no `waiter`, `customer_id`, `customer_whatsapp`, or `user_type`. It
+   is not sent directly to the API: callers spread it into an `OrderToPlace` and add those
+   fields.
 7. **`UserType.Undefined = "undef"` is a member of the required `user_type` field.**
    TypeScript therefore permits `{ user_type: UserType.Undefined }` in `OrderToPlace`; nothing
    in this module (or in `useApi`) excludes it, so the sentinel can reach the server unless
@@ -202,9 +217,11 @@ export type QuantityByItem = Map<Item, number>;
     `cancelClientOrder` and `getOrders`, but the API adapter does not treat it as a credential.
 11. **Runtime footprint is limited to the enums and lookup.** All other exports are erased at
     compile time; `UserType` / `UserRole` member names are the handles visible at runtime.
-12. **`QuantityByItem` keys on object identity.** Because `Item` is an object type, two
-    structurally equal items are distinct `Map` keys — maps built from separate fetches do
-    not merge.
+12. **`QuantityByItem` / `QuantityByExtra` key on object identity.** Because `Item` and
+    `Extra` are object types, two structurally equal items are distinct `Map` keys — maps
+    built from separate fetches do not merge.
+13. **`Extra` has no `remaining`.** Extras are always available; the server type is a flat
+    `{ id, name, price, icon? }` and `price = 0` means no charge.
 
 ## Side Effects
 

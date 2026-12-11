@@ -14,7 +14,7 @@ keys, but never decide the role: the route supplies `submitOrder` /
 | File | Exported symbol | Role |
 | --- | --- | --- |
 | `TableTopBar.tsx` | `TableTopBar` | Controlled `TopBar` with a free-text table input and an optional ticket-number input; no context, focus, or auto-selection. |
-| `FoodPicker.tsx` | `FoodPicker` | Two-section (`Comida`, `Bebida`) `SectionList` of buyable items with per-item quantity steppers. |
+| `FoodPicker.tsx` | `FoodPicker` | Three-section (`Comida`, `Bebida`, `Agregados`) `SectionList` of buyable items with per-item quantity steppers and per-section collapse. |
 | `ConfirmBottomBar.tsx` | `ConfirmBottomBar` | `BottomBar` with comment input, running total, and cancel/continue actions. |
 | `ConfirmOrderModal.tsx` | `ConfirmOrderModal` | Checkout `Modal` showing the cart, payment-method radio group, and confirm action. |
 | `OrderFormView.tsx` | `OrderFormView` | Presentational composition of the four controls plus the "A nombre de..." input. |
@@ -26,9 +26,9 @@ The internal `BuyableItem` component in `FoodPicker.tsx` is not exported.
 
 Props types for the presentational controls and for `OrderFormView` /
 `CancelOrderModal` are local, non-exported `type` aliases; the two screen prop
-types are exported. Domain types (`Item`, `ItemById`, `Order`, `OrderDraft`,
-`QuantityByItem`, `PaymentType`, `UserRole`) come from `@/types`; `OrderForm`
-comes from `@/hooks/useOrderForm`.
+types are exported. Domain types (`Extra`, `Item`, `ItemById`, `Order`,
+`OrderDraft`, `QuantityByExtra`, `QuantityByItem`, `PaymentType`, `UserRole`)
+come from `@/types`; `OrderForm` comes from `@/hooks/useOrderForm`.
 
 ## Interface
 
@@ -57,14 +57,21 @@ client flows keep the original single-table layout.
 | --- | --- | --- |
 | `foods` | `Item[]` | yes |
 | `drinks` | `Item[]` | yes |
+| `extras` | `Extra[]` | yes |
 | `foodToOrder` | `QuantityByItem` (`Map<Item, number>`) | yes |
 | `drinksToOrder` | `QuantityByItem` (`Map<Item, number>`) | yes |
+| `extrasToOrder` | `QuantityByExtra` (`Map<Extra, number>`) | yes |
 | `addFoodToOrder` | `(item: Item, quantity: number) => void` | yes |
 | `addDrinksToOrder` | `(item: Item, quantity: number) => void` | yes |
+| `addExtraToOrder` | `(item: Extra, quantity: number) => void` | yes |
 
-Sections are fixed: `{ title: "Comida", data: foods }` and
-`{ title: "Bebida", data: drinks }`. The active section title selects both the
-quantity source and the `add*ToOrder` callback.
+Sections are `{ title: "Comida", data: foods }`, `{ title: "Bebida", data:
+drinks }` and, only when `extras.length > 0`, `{ title: "Agregados", data:
+extras }`. The active section title selects both the quantity source and the
+`add*ToOrder` callback. Each header is a `Pressable` with a chevron and a badge
+showing the selected quantity; collapse is applied by rendering that section
+with `data: []`, so the header stays visible. All sections start expanded and
+collapse state is independent per section (no accordion).
 
 ### `ConfirmBottomBar` — props `ConfirmBottomBarProps`
 
@@ -87,6 +94,7 @@ quantity source and the `add*ToOrder` callback.
 | `setModalVisible` | `(visible: boolean) => void` | yes |
 | `foodToOrder` | `QuantityByItem` | yes |
 | `drinksToOrder` | `QuantityByItem` | yes |
+| `extrasToOrder` | `QuantityByExtra` | yes |
 | `totalPrice` | `number` | yes |
 | `paymentMethod` | `PaymentType \| ""` | yes |
 | `setPaymentMethod` | `(paymentMethod: PaymentType) => void` | yes |
@@ -119,6 +127,7 @@ warning: the confirm button is unaffected (it only depends on
 | `isEnabled` | `boolean` | yes |
 | `foods` | `Item[]` | yes |
 | `drinks` | `Item[]` | yes |
+| `extras` | `Extra[]` | yes |
 
 Wraps everything in `PaperProvider theme={Theme}`, renders
 `ConfirmOrderModal`, a `View` that blurs the comment input on outside touch,
@@ -193,14 +202,15 @@ Buttons: `Anular pedido` (disabled while loading) and `No anular`.
   `setModalVisible(false)`; `paymentMethod` stays owned by the caller.
 - **Confirming requires a payment method.** The confirm button is
   `disabled={!paymentMethod || isLoading}` and shows `loading={isLoading}`.
-- **`FoodPicker` quantity is Map-first with an id fallback.** Quantity is
-  `quantityMap.get(item) || quantityById[item.id] || 0`, where `quantityById` is
-  derived from the `Map<Item, number>` via `Object.fromEntries`. Because `||`
-  is used, a stored quantity of `0` falls through to the id-based lookup.
-- **`FoodPicker` item disabling is asymmetric.** `disabled` is
-  `item.remaining <= 0` and applies to both steppers; the `plus` button is
-  additionally disabled when `quantity + 1 > item.remaining`; `minus` is not,
-  so at quantity `0` it remains pressable and emits `addItemToOrder(item, -1)`.
+- **`FoodPicker` keys quantities by id.** Each cart `Map<Item, number>` is
+  flattened to `Map<id, number>` with `quantityById`; the lookup is
+  `quantityMap.get(item.id) ?? 0`. The same component serves `Extra` because the
+  internal shape only needs `id`, `name`, `price` and an optional `remaining`.
+- **Stock only gates `Comida`/`Bebida`.** `trackStock` is `true` for foods and
+  drinks (sold out when `remaining <= 0`; `plus` also blocked when
+  `quantity + 1 > remaining`) and `false` for extras, which are always
+  orderable. `minus` is disabled at quantity `0` or when the item is sold out,
+  so it no longer emits negative quantities.
 - **`ConfirmBottomBar` gates only `Continuar`.** `Continuar` is
   `disabled={!isEnabled}`; `Cancelar` is never disabled. The comment input is
   `multiline` with `maxLength={150}`, `blurOnSubmit`, and `returnKeyType="done"`.
@@ -217,10 +227,11 @@ Buttons: `Anular pedido` (disabled while loading) and `No anular`.
   `useOrderForm().reset` is not invoked here. Routes pass `useFocusRemount().reset`.
 - **`OrderEditScreen` hydrates once per order id.** A `hydratedOrderId` ref
   prevents re-hydration on query refetches; items are looked up by id in the
-  fetched `foods`/`drinks` maps with the embedded `order.foods[].food` /
-  `order.drinks[].drink` as fallback. `customerName` is hydrated from
-  `order.customer_name` (previously omitted, so edits dropped it), along with
-  `order.table`, `order.comment`, and `order.payment_type`.
+  fetched `foods`/`drinks`/`extras` maps with the embedded
+  `order.foods[].food` / `order.drinks[].drink` / `order.extras[].extra` as
+  fallback. `customerName` is hydrated from `order.customer_name` (previously
+  omitted, so edits dropped it), along with `order.table`, `order.comment`, and
+  `order.payment_type`.
 - **`OrderEditScreen` reports non-editable orders once per id** via
   `reportedNotEditable`, then renders `null` when `canEdit(order)` is false.
   `Anular` opens `CancelOrderModal` only when `canCancel(order)` is true;
@@ -228,9 +239,9 @@ Buttons: `Anular pedido` (disabled while loading) and `No anular`.
 - **`OrderEditScreen` uses separate idempotency keys for save and cancel.**
   Each key is regenerated immediately before its own mutation, so a replayed
   save cannot return the result of a cancel (or vice versa). Both mutations
-  invalidate the caller's `queryKey` plus `["foods"]` / `["drinks"]`, log via
-  `console.error`, and report the error message through `onError`; the cancel
-  modal closes on both success and failure.
+  invalidate the caller's `queryKey` plus `["foods"]` / `["drinks"]` /
+  `["extras"]`, log via `console.error`, and report the error message through
+  `onError`; the cancel modal closes on both success and failure.
 - **Business rule lives in the routes, not in these components.** `PLACED`
   means payment pending; `ACCEPTED` means payment verified by cashier. Client
   routes use `PLACED`-only `canEdit`/`canCancel`, while the waiter route returns
@@ -239,16 +250,16 @@ Buttons: `Anular pedido` (disabled while loading) and `No anular`.
 
 ## Side Effects
 
-- `OrderEntryScreen`: HTTP `GET /api/foods/` and `/api/drinks/` via
-  `useApi().getFoods/getDrinks` under React Query keys `["foods"]` and
-  `["drinks"]`; invalidates both on focus (`useFocusEffect`) and after submit
-  success/failure.
+- `OrderEntryScreen`: HTTP `GET /api/foods/`, `/api/drinks/` and `/api/extras/`
+  via `useApi().getFoods/getDrinks/getExtras` under React Query keys `["foods"]`,
+  `["drinks"]` and `["extras"]`; invalidates all three on focus
+  (`useFocusEffect`) and after submit success/failure.
 - `OrderEntryScreen`: calls `submitOrder(draft, headers)` through a mutation and
   reports `{ orderId }` via `onPlaced`, or a string via `onError`; logs errors
   with `console.error`.
 - `OrderEditScreen`: `loadOrder()` under `[...queryKey, orderId]`, plus the same
-  foods/drinks queries; invalidates the caller's query key and both menu keys
-  after save/cancel (success or failure).
+  foods/drinks/extras queries; invalidates the caller's query key and the three
+  menu keys after save/cancel (success or failure).
 - `OrderEditScreen`: calls `saveOrder(draft, headers)` / `cancelOrder(headers)`
   through mutations, toggles `cancelModalVisible`, and logs errors with
   `console.error`.

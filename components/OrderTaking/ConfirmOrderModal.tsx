@@ -1,4 +1,4 @@
-import {PaymentType, QuantityByItem, UserRole} from "@/types";
+import {PaymentType, QuantityByExtra, QuantityByItem, UserRole} from "@/types";
 import {Modal, Pressable, Text, View} from "react-native";
 import { Button } from "@/components/Button";
 import {useContext} from "react";
@@ -13,6 +13,7 @@ type ConfirmOrderModalProps = {
   setModalVisible: (visible: boolean) => void;
   foodToOrder: QuantityByItem;
   drinksToOrder: QuantityByItem;
+  extrasToOrder: QuantityByExtra;
   totalPrice: number;
   paymentMethod: PaymentType | "";
   setPaymentMethod: (paymentMethod: PaymentType) => void;
@@ -27,6 +28,7 @@ export const ConfirmOrderModal = ({
   setModalVisible,
   foodToOrder,
   drinksToOrder,
+  extrasToOrder,
   totalPrice,
   paymentMethod,
   setPaymentMethod,
@@ -58,6 +60,12 @@ export const ConfirmOrderModal = ({
             {[...drinksToOrder.entries()].map(([drink, qty]) => (
               <Text key={drink.id.toString()}>
                 {qty}x {drink.name}
+              </Text>
+            ))}
+            {[...extrasToOrder.entries()].map(([extra, qty]) => (
+              <Text key={extra.id.toString()}>
+                {qty}x {extra.name}
+                {extra.price > 0 ? ` (+$${extra.price * qty})` : ""}
               </Text>
             ))}
             <Text>

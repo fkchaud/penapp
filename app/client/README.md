@@ -42,7 +42,7 @@ Drawer: `client/orders/index` ("Mis pedidos") y `client/order` ("Hacer pedido") 
 
 ### React Query keys
 
-- `["foods"]`, `["drinks"]` — catálogos (en los componentes compartidos, sin `enabled: isFocused`).
+- `["foods"]`, `["drinks"]`, `["extras"]` — catálogos (en los componentes compartidos, sin `enabled: isFocused`).
 - `["orders", { customer_id }]` — lista (`OrderListing`).
 - `["client_order", id]` — edición (query key de la ruta).
 
@@ -77,7 +77,7 @@ Root `QueryClient`: `staleTime` de 5 min y `retry: 1`. `OrderListing` sondea cad
 
 - Storage: `client_id`, `client_name`, `client_table`, `client_whatsapp` en `AsyncStorage` (`expo-sqlite/kv-store`), gestionados por `ClientProvider`/`clearClient`. La ruta `/logout` es una pantalla de confirmación: solo al confirmar llama a `auth.logout()` y `clearClient()`; si el usuario es cliente muestra un cartel rojo en negrita que advierte que no podrá volver a ver sus pedidos. `AuthProvider.logout()` por sí solo limpia el mozo, no el cliente.
 - HTTP: catálogos y `POST /api/place_order/` al crear; `GET /api/orders/?customer_id=` (10 s enfocada) en la lista; `POST /api/orders/<id>/cancel/` al cancelar desde la lista; `GET /api/orders/<id>/?customer_id=`, `PUT /api/orders/<id>/` y `POST /cancel/` en la edición.
-- Cache: `OrderEntryScreen` invalida `["foods"]`/`["drinks"]` al enfocarse y tras mutar; `OrderListing` invalida `["orders"]` en foco, botón "Actualizar" y acciones; `OrderEditScreen` invalida `["client_order"]` (y por prefijo `["client_order", id]`), `["foods"]` y `["drinks"]`.
+- Cache: `OrderEntryScreen` invalida `["foods"]`/`["drinks"]`/`["extras"]` al enfocarse y tras mutar; `OrderListing` invalida `["orders"]` en foco, botón "Actualizar" y acciones; `OrderEditScreen` invalida `["client_order"]` (y por prefijo `["client_order", id]`), `["foods"]`, `["drinks"]` y `["extras"]`.
 - Navigation: guards a `/`; "Hacer pedido" → `/client/order`; "Editar" → `/client/orders/[id]/edit`; tras crear/guardar/cancelar, `router.navigate("/client/orders")` al descartar el Snackbar.
 - UI feedback: `"Pedido #<id> realizado. Acercate a pagar a la caja."`, `"Pedido actualizado"`, `"Pedido cancelado"`, `"El pedido ya fue aceptado/pagado y no se puede modificar"` y `"Error: <message>"`; errores también en `console.error`.
 

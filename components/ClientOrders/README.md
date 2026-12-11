@@ -28,6 +28,10 @@ Parent: [../README.md](../README.md)
 La tarjeta no navega ni muta: sólo llama a los callbacks. Las acciones se
 renderizan únicamente cuando `status === "PLACED" && onEdit && onCancel`.
 
+El detalle agrupa `Comida`, `Bebidas` y `Agregados` (este último sólo si
+`order.extras` tiene líneas); `hasItems` suma los tres arreglos. Cada línea
+muestra cantidad, nombre y subtotal (`quantity * price`).
+
 `PaymentMethodLabel` y `PaymentMethodIcon` se reutilizan desde
 `@/components/OrderCard`. Si `payment_type` viniera vacío, se muestra
 `Sin especificar` y se oculta el ícono.

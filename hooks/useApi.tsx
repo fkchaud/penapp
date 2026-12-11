@@ -1,5 +1,6 @@
 import axios from "axios";
 import {
+  Extra,
   Item,
   Order,
   OrderStatus,
@@ -144,6 +145,18 @@ export interface BulkResponse {
 export type CreateDrinkRequest = CreateFoodRequest;
 export type UpdateDrinkRequest = CreateFoodRequest;
 export type DrinkBulkItem = FoodBulkItem;
+
+// ---------------------------------------------------------------------------
+// Extras — /api/extras/ (ExtraSerializer: id, url, name, price, icon)
+// Sin stock ni packs: los agregados siempre están disponibles.
+// ---------------------------------------------------------------------------
+export interface CreateExtraRequest {
+  name: string;
+  price: number;
+  icon?: string;
+}
+
+export type UpdateExtraRequest = CreateExtraRequest;
 
 // ---------------------------------------------------------------------------
 // Orders
@@ -337,6 +350,44 @@ export const useApi = () => {
     }
   };
 
+  const createExtra = async (data: CreateExtraRequest): Promise<Extra> => {
+    const url = serviceUrl + "extras/";
+    try {
+      const response = await axios.post(url, data);
+      return response.data;
+    } catch (error: any) {
+      console.error(error);
+      if (error.response?.data?.error) throw Error(error.response.data.error);
+      throw error;
+    }
+  };
+
+  const updateExtra = async (
+    id: number,
+    data: UpdateExtraRequest,
+  ): Promise<Extra> => {
+    const url = serviceUrl + `extras/${id}/`;
+    try {
+      const response = await axios.put(url, data);
+      return response.data;
+    } catch (error: any) {
+      console.error(error);
+      if (error.response?.data?.error) throw Error(error.response.data.error);
+      throw error;
+    }
+  };
+
+  const deleteExtra = async (id: number): Promise<void> => {
+    const url = serviceUrl + `extras/${id}/`;
+    try {
+      await axios.delete(url);
+    } catch (error: any) {
+      console.error(error);
+      if (error.response?.data?.error) throw Error(error.response.data.error);
+      throw error;
+    }
+  };
+
   const login = async (name: string, pin: string): Promise<LoginResponse> => {
     const url = serviceUrl + "auth/login/";
     try {
@@ -354,6 +405,9 @@ export const useApi = () => {
 
   const getDrinks = async (): Promise<Item[]> =>
     getAny<Item[]>(serviceUrl + "drinks/");
+
+  const getExtras = async (): Promise<Extra[]> =>
+    getAny<Extra[]>(serviceUrl + "extras/");
 
   const getOrders = async ({
     waiter,
@@ -513,9 +567,13 @@ export const useApi = () => {
     updateDrink,
     deleteDrink,
     bulkDrinks,
+    createExtra,
+    updateExtra,
+    deleteExtra,
     login,
     getFoods,
     getDrinks,
+    getExtras,
     getOrders,
     getOrder,
     getClientOrder,

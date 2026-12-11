@@ -97,7 +97,8 @@ export const ClientOrderCard = ({
   const progressIndex = clientProgressIndex(status);
   const showProgress = progressIndex >= 0;
   const moment = formatMoment(order.last_status?.created_at ?? "");
-  const hasItems = order.foods.length + order.drinks.length > 0;
+  const hasItems =
+    order.foods.length + order.drinks.length + (order.extras?.length ?? 0) > 0;
 
   return (
     <View
@@ -206,6 +207,20 @@ export const ClientOrderCard = ({
                       quantity={quantity}
                       name={drink.name}
                       lineTotal={quantity * drink.price}
+                    />
+                  ))}
+                </View>
+              ) : null}
+
+              {(order.extras ?? []).length > 0 ? (
+                <View className="gap-2">
+                  <GroupLabel icon="plus-circle-outline" text="Agregados" />
+                  {(order.extras ?? []).map(({ extra, quantity }) => (
+                    <LineItem
+                      key={`extra-${extra.id}`}
+                      quantity={quantity}
+                      name={extra.name}
+                      lineTotal={quantity * extra.price}
                     />
                   ))}
                 </View>

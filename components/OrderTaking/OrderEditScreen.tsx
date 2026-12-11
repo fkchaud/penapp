@@ -5,7 +5,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useApi } from "@/hooks/useApi";
 import { useIdemKey } from "@/hooks/useIdemKey";
 import { useOrderForm } from "@/hooks/useOrderForm";
-import { Item, ItemById, Order, OrderDraft } from "@/types";
+import { Extra, ExtraById, Item, ItemById, Order, OrderDraft } from "@/types";
 import { CancelOrderModal } from "@/components/OrderTaking/CancelOrderModal";
 import { OrderFormView } from "@/components/OrderTaking/OrderFormView";
 
@@ -45,7 +45,7 @@ export const OrderEditScreen = ({
 }: OrderEditScreenProps) => {
   const form = useOrderForm();
   const { hydrateFromOrder } = form;
-  const { getFoods, getDrinks } = useApi();
+  const { getFoods, getDrinks, getExtras } = useApi();
   const queryClient = useQueryClient();
   const saveIdem = useIdemKey();
   const cancelIdem = useIdemKey();
@@ -66,6 +66,10 @@ export const OrderEditScreen = ({
     queryKey: ["drinks"],
     queryFn: getDrinks,
   });
+  const { data: extrasData, isLoading: isLoadingExtras } = useQuery({
+    queryKey: ["extras"],
+    queryFn: getExtras,
+  });
 
   const foods: ItemById = (foodsData ?? []).reduce((acc: ItemById, f: Item) => {
     acc[f.id] = f;
@@ -78,19 +82,36 @@ export const OrderEditScreen = ({
     },
     {},
   );
+  const extras: ExtraById = (extrasData ?? []).reduce(
+    (acc: ExtraById, e: Extra) => {
+      acc[e.id] = e;
+      return acc;
+    },
+    {},
+  );
 
   const invalidate = useCallback(() => {
     void queryClient.invalidateQueries({ queryKey });
     void queryClient.invalidateQueries({ queryKey: ["foods"] });
     void queryClient.invalidateQueries({ queryKey: ["drinks"] });
+    void queryClient.invalidateQueries({ queryKey: ["extras"] });
   }, [queryClient, queryKey]);
 
   useEffect(() => {
-    if (!order || !foodsData || !drinksData) return;
+    if (!order || !foodsData || !drinksData || !extrasData) return;
     if (hydratedOrderId.current === order.id) return;
     hydratedOrderId.current = order.id;
-    hydrateFromOrder(order, foods, drinks);
-  }, [order, foodsData, drinksData, foods, drinks, hydrateFromOrder]);
+    hydrateFromOrder(order, foods, drinks, extras);
+  }, [
+    order,
+    foodsData,
+    drinksData,
+    extrasData,
+    foods,
+    drinks,
+    extras,
+    hydrateFromOrder,
+  ]);
 
   useEffect(() => {
     if (!order) return;
@@ -130,7 +151,13 @@ export const OrderEditScreen = ({
     },
   });
 
-  if (isLoadingOrder || isLoadingFoods || isLoadingDrinks || !order) {
+  if (
+    isLoadingOrder ||
+    isLoadingFoods ||
+    isLoadingDrinks ||
+    isLoadingExtras ||
+    !order
+  ) {
     return <ActivityIndicator size="large" />;
   }
   if (!canEdit(order)) return null;
@@ -141,6 +168,7 @@ export const OrderEditScreen = ({
         form={form}
         foods={Object.values(foods)}
         drinks={Object.values(drinks)}
+        extras={Object.values(extras)}
         cancelText={"Anular"}
         onCancel={() => {
           if (canCancel(order)) setCancelModalVisible(true);

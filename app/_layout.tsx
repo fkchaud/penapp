@@ -1,5 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 
+import { Platform } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 
 import { Drawer } from "expo-router/drawer";
@@ -14,6 +15,24 @@ import {Colors, Theme} from "@/constants/Colors";
 import {UserType, Waiter} from "@/types";
 import { useApi } from "@/hooks/useApi";
 import { ClientProvider, ClientContext, useClient } from "@/contexts/ClientContext";
+
+// En web no existe el módulo nativo de animaciones, así que las librerías que
+// usan `useNativeDriver: true` (react-native-paper, react-native-screens) siempre
+// caen a animaciones JS y avisan una vez. La app sólo se despliega en web:
+// silenciamos únicamente ese aviso.
+if (__DEV__ && Platform.OS === "web") {
+  const originalWarn = console.warn;
+  console.warn = (...args: unknown[]) => {
+    if (
+      typeof args[0] === "string" &&
+      args[0].includes("useNativeDriver") &&
+      args[0].includes("native animated module")
+    ) {
+      return;
+    }
+    originalWarn(...args);
+  };
+}
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -331,6 +350,10 @@ const MyDrawer = () => {
       <Drawer.Screen
         name={"admin/drinks"}
         options={{ drawerItemStyle: { display: "none" }, title: "Carga de bebidas" }}
+      />
+      <Drawer.Screen
+        name={"admin/extras"}
+        options={{ drawerItemStyle: { display: "none" }, title: "Carga de agregados" }}
       />
       <Drawer.Screen
         name={"display"}

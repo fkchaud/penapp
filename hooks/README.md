@@ -87,6 +87,10 @@ export interface BulkResponse { created: number; updated: number; errors: BulkEr
 export type CreateDrinkRequest = CreateFoodRequest;
 export type UpdateDrinkRequest = CreateFoodRequest;
 export type DrinkBulkItem = FoodBulkItem;
+// Extras: catálogo sin stock (ExtraSerializer: id, url, name, price, icon)
+// La forma de dominio `Extra` es { id, name, price, icon? }.
+export interface CreateExtraRequest { name: string; price: number; icon?: string }
+export type UpdateExtraRequest = CreateExtraRequest;
 export interface PlaceOrderResponse { orderId: number; orderNumber: string }
 
 export const useApi: () => {
@@ -96,6 +100,7 @@ export const useApi: () => {
   getWaiters: () => Promise<Waiter[]>;
   getFoods: () => Promise<Item[]>;
   getDrinks: () => Promise<Item[]>;
+  getExtras: () => Promise<Extra[]>;
   getOrders: (params?: GetOrdersParams) => Promise<Order[]>;
   getOrder: (id: string | number) => Promise<Order>;
   getClientOrder: (id: string | number, customerId: string) => Promise<Order>;
@@ -117,6 +122,10 @@ export const useApi: () => {
   updateDrink: (id: number, data: UpdateDrinkRequest) => Promise<Item>;
   deleteDrink: (id: number) => Promise<void>;
   bulkDrinks: (items: DrinkBulkItem[]) => Promise<BulkResponse>;
+  // extras (manager para escritura; lectura pública)
+  createExtra: (data: CreateExtraRequest) => Promise<Extra>;
+  updateExtra: (id: number, data: UpdateExtraRequest) => Promise<Extra>;
+  deleteExtra: (id: number) => Promise<void>;
   // orders
   placeOrder: (
     order: OrderToPlace,
@@ -149,6 +158,7 @@ Endpoint mapping (all relative, no origin, no axios instance):
 | `getWaiters` | GET | `/api/waiters/` | — | `response.data.results` |
 | `getFoods` | GET | `/api/foods/` | — | `response.data.results` |
 | `getDrinks` | GET | `/api/drinks/` | — | `response.data.results` |
+| `getExtras` | GET | `/api/extras/` | — | `response.data.results` |
 | `getOrders` | GET | `/api/orders/` | `?waiter=…`, `?customer_id=…`, and/or `?status=…` (URL-encoded, `&`-joined) | `response.data.results` |
 | `getOrder` | GET | `/api/orders/{id}/` | — | raw `response.data` (`followResults: false`) |
 | `getClientOrder` | GET | `/api/orders/{id}/?customer_id=…` | customer id in the query string | raw `response.data`; throws on failure |
@@ -165,6 +175,9 @@ Endpoint mapping (all relative, no origin, no axios instance):
 | `updateDrink` | PUT | `/api/drinks/{id}/` | `UpdateDrinkRequest` | raw `response.data` |
 | `deleteDrink` | DELETE | `/api/drinks/{id}/` | — | `undefined` (204) |
 | `bulkDrinks` | POST | `/api/drinks/bulk/` | `{ items: DrinkBulkItem[] }` | raw `response.data` (`BulkResponse`) |
+| `createExtra` | POST | `/api/extras/` | `CreateExtraRequest` | raw `response.data` |
+| `updateExtra` | PUT | `/api/extras/{id}/` | `UpdateExtraRequest` | raw `response.data` |
+| `deleteExtra` | DELETE | `/api/extras/{id}/` | — | `undefined` (204) |
 | `placeOrder` | POST | `/api/place_order/` | `OrderToPlace` | raw `response.data` (`{ orderId, orderNumber }`) |
 | `updateOrder` | PUT | `/api/orders/{orderId}/` | `OrderToPlace` | raw `response.data` (serialized `Order`, not paginated) |
 | `updateOrderStatus` | POST | `/api/orders/{orderId}/update_status` | `{ status, order_number?, are_food_ready?, are_drinks_ready? }` | raw `response.data`; throws on failure |
@@ -207,10 +220,17 @@ export type OrderForm = {
   setPaymentMethod: (payment: PaymentType) => void;
   foodToOrder: QuantityByItem;
   drinksToOrder: QuantityByItem;
+  extrasToOrder: QuantityByExtra;
   addFoodToOrder: (food: Item, quantity: number) => void;
   addDrinkToOrder: (drink: Item, quantity: number) => void;
+  addExtraToOrder: (extra: Extra, quantity: number) => void;
   totalPrice: number;
-  hydrateFromOrder: (order: Order, foods: ItemById, drinks: ItemById) => void;
+  hydrateFromOrder: (
+    order: Order,
+    foods: ItemById,
+    drinks: ItemById,
+    extras: ExtraById,
+  ) => void;
   toDraft: () => OrderDraft;
   reset: () => void;
 };
@@ -221,14 +241,15 @@ export const useOrderForm: (options?: {
 }) => OrderForm;
 ```
 
-Holds table, name, comment, payment method, and two `Map<Item, number>` carts.
-`totalPrice` is derived with `useMemo` from both maps. `addFoodToOrder` /
-`addDrinkToOrder` set a positive quantity or delete the entry for `<= 0`.
-`hydrateFromOrder` rebuilds both maps by item id (falling back to the item
-embedded in the order) and restores `customer_name`, `table`, `comment`, and
-`payment_type`. `toDraft()` trims `customer_name` and emits the role-free
-`OrderDraft`; `reset()` restores the initial table/name and clears everything
-else. No roles, no API, no context.
+Holds table, name, comment, payment method, and three `Map` carts (foods,
+drinks and extras). `totalPrice` is derived with `useMemo` from the three maps.
+`addFoodToOrder` / `addDrinkToOrder` / `addExtraToOrder` set a positive quantity
+or delete the entry for `<= 0`. `hydrateFromOrder` rebuilds the three maps by
+item id (falling back to the item embedded in the order) and restores
+`customer_name`, `table`, `comment`, and `payment_type`. `toDraft()` trims
+`customer_name` and emits the role-free `OrderDraft` including `extras`;
+`reset()` restores the initial table/name and clears everything else. No roles,
+no API, no context.
 
 ### `useFocusRemount.ts`
 
@@ -296,11 +317,12 @@ export function useColorScheme(): 'light';            // web (always)
    throws like a write method.
 4. **Write errors are split by method.** `login`, `createStaff`, `bulkStaff`, `createStock`,
    `updateStock`, `createFood`, `updateFood`, `deleteFood`, `bulkFoods`, `createDrink`,
-   `updateDrink`, `deleteDrink`, `bulkDrinks`, `placeOrder`, `updateOrder`,
-   `updateOrderStatus`, `getClientOrder`, and `cancelClientOrder` log and then throw
-   `Error(error.response.data.error)` when the server sent a JSON `error` field, else rethrow
-   the original error. `updateWaiter` swallows all errors (resolves to `undefined`); callers
-   cannot observe failure except through `console.error`.
+   `updateDrink`, `deleteDrink`, `bulkDrinks`, `createExtra`, `updateExtra`, `deleteExtra`,
+   `placeOrder`, `updateOrder`, `updateOrderStatus`, `getClientOrder`, and
+   `cancelClientOrder` log and then throw `Error(error.response.data.error)` when the server
+   sent a JSON `error` field, else rethrow the original error. `updateWaiter` swallows all
+   errors (resolves to `undefined`); callers cannot observe failure except through
+   `console.error`.
 5. **`getOrders` filter serialization.** Up to three filters are supported: `waiter`,
    `customer_id`, and `status`. A status array is joined with commas into a single `status=`
    value (server-side CSV parsing). Each parameter is `encodeURIComponent`-ed and parameters
@@ -323,11 +345,12 @@ export function useColorScheme(): 'light';            // web (always)
    is a `useCallback` with an empty dependency list, so its identity stays stable and is safe
    to include in effect dependencies. Mutating `current` does not trigger a render. Depends on
    a global `crypto.randomUUID` implementation.
-10. **`useOrderForm` keys carts on object identity.** Because `Item` is an object type, two
-    structurally equal items are distinct `Map` keys. `toDraft()` casts `paymentMethod` to
-    `PaymentType` even though its state also allows `""`; the UI's confirm gate is what
-    prevents an empty value from reaching the draft. `hydrateFromOrder` prefers fetched items
-    by id over the embedded order items, which keeps the map consistent with current menu
+10. **`useOrderForm` keys carts on object identity.** Because `Item` and `Extra` are
+    object types, two structurally equal items are distinct `Map` keys. There are three
+    maps (foods, drinks, extras); `toDraft()` casts `paymentMethod` to `PaymentType`
+    even though its state also allows `""`; the UI's confirm gate is what prevents an
+    empty value from reaching the draft. `hydrateFromOrder` prefers fetched items by id
+    over the embedded order items, which keeps the maps consistent with current menu
     objects.
 11. **Remount discards form state and refetches.** `useFocusRemount` changes only the React
     `key` of the screen; the route's `reset` callback is also passed into `OrderEntryScreen`

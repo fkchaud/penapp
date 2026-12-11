@@ -5,7 +5,7 @@ import { PaperProvider, TextInput } from "react-native-paper";
 
 import { Theme } from "@/constants/Colors";
 import { OrderForm } from "@/hooks/useOrderForm";
-import { Item } from "@/types";
+import { Item, Extra } from "@/types";
 import { ConfirmBottomBar } from "@/components/OrderTaking/ConfirmBottomBar";
 import { ConfirmOrderModal } from "@/components/OrderTaking/ConfirmOrderModal";
 import { FoodPicker } from "@/components/OrderTaking/FoodPicker";
@@ -20,6 +20,7 @@ type OrderFormViewProps = {
   isEnabled: boolean;
   foods: Item[];
   drinks: Item[];
+  extras: Extra[];
 };
 
 /** Parte presentacional compartida por creación y edición de pedidos. */
@@ -32,6 +33,7 @@ export const OrderFormView = ({
   isEnabled,
   foods,
   drinks,
+  extras,
 }: OrderFormViewProps) => {
   const [confirmModalVisible, setConfirmModalVisible] = useState(false);
   const commentInputRef = useRef<TextInputInstance>(null);
@@ -43,6 +45,7 @@ export const OrderFormView = ({
         setModalVisible={setConfirmModalVisible}
         foodToOrder={form.foodToOrder}
         drinksToOrder={form.drinksToOrder}
+        extrasToOrder={form.extrasToOrder}
         totalPrice={form.totalPrice}
         paymentMethod={form.paymentMethod}
         setPaymentMethod={form.setPaymentMethod}
@@ -68,10 +71,13 @@ export const OrderFormView = ({
         <FoodPicker
           foods={foods}
           drinks={drinks}
+          extras={extras}
           foodToOrder={form.foodToOrder}
           drinksToOrder={form.drinksToOrder}
+          extrasToOrder={form.extrasToOrder}
           addFoodToOrder={form.addFoodToOrder}
           addDrinksToOrder={form.addDrinkToOrder}
+          addExtraToOrder={form.addExtraToOrder}
         />
         <ConfirmBottomBar
           commentInputRef={commentInputRef}
