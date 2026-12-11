@@ -10,6 +10,8 @@ type PickerItem = {
   price: number;
   /** Sólo comidas/bebidas controlan stock; los agregados no lo tienen. */
   remaining?: number;
+  /** Borrado lógico: se muestra como "(eliminado)" y no se puede aumentar. */
+  is_active?: boolean;
 };
 
 type SectionKey = "food" | "drink" | "extra";
@@ -44,26 +46,39 @@ const BuyableItem = ({
   quantity,
   trackStock,
 }: BuyableItemProps) => {
-  const soldOut = trackStock && (item.remaining ?? 0) <= 0;
-  const atMax = trackStock && quantity + 1 > (item.remaining ?? 0);
+  const removed = item.is_active === false;
+  // Un ítem eliminado ya no se ofrece: se puede bajar o quitar pero no sumar,
+  // sin importar el stock que le quedara.
+  const soldOut = !removed && trackStock && (item.remaining ?? 0) <= 0;
+  const atMax = !removed && trackStock && quantity + 1 > (item.remaining ?? 0);
 
   return (
     <View
       className={`flex-row items-center px-3 py-2 ${
-        soldOut
-          ? "opacity-40"
-          : quantity > 0
-            ? "bg-amber-50/60"
-            : ""
+        removed
+          ? "opacity-60"
+          : soldOut
+            ? "opacity-40"
+            : quantity > 0
+              ? "bg-amber-50/60"
+              : ""
       }`}
     >
       <View className={"flex-1 pr-2"}>
-        <Text className={"text-[15px] font-medium text-stone-800"}>
+        <Text
+          className={`text-[15px] font-medium ${
+            removed ? "text-stone-400 line-through" : "text-stone-800"
+          }`}
+        >
           {item.name}
+          {removed ? " (eliminado)" : ""}
         </Text>
         <Text className={"text-xs text-stone-500"}>
-          {item.price > 0 ? `$${item.price}` : "Sin cargo"}
-          {trackStock ? ` · Quedan ${item.remaining ?? 0}` : ""}
+          {removed
+            ? "Ya no está en el catálogo"
+            : `${item.price > 0 ? `$${item.price}` : "Sin cargo"}${
+                trackStock ? ` · Quedan ${item.remaining ?? 0}` : ""
+              }`}
         </Text>
       </View>
       <View className={"flex-row items-center"}>
@@ -84,7 +99,7 @@ const BuyableItem = ({
           icon={"plus"}
           mode={"contained-tonal"}
           onPress={() => addItemToOrder(item, quantity + 1)}
-          disabled={soldOut || atMax}
+          disabled={soldOut || atMax || removed}
           style={{ marginHorizontal: 0, marginVertical: 0 }}
           accessibilityLabel={`Agregar uno de ${item.name}`}
         />

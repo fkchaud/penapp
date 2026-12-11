@@ -22,6 +22,10 @@ const formatPesos = (value: number): string => {
   return `$${rounded.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ".")}`;
 };
 
+/** Nombre visible de un ítem de pedido, marcando los de borrado lógico. */
+const itemLabel = (item: { name: string; is_active?: boolean }): string =>
+  item.is_active === false ? `${item.name} (eliminado)` : item.name;
+
 const formatMoment = (iso: string): string | null => {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return null;
@@ -191,7 +195,7 @@ export const ClientOrderCard = ({
                     <LineItem
                       key={`food-${food.id}`}
                       quantity={quantity}
-                      name={food.name}
+                      name={itemLabel(food)}
                       lineTotal={quantity * food.price}
                     />
                   ))}
@@ -205,7 +209,7 @@ export const ClientOrderCard = ({
                     <LineItem
                       key={`drink-${drink.id}`}
                       quantity={quantity}
-                      name={drink.name}
+                      name={itemLabel(drink)}
                       lineTotal={quantity * drink.price}
                     />
                   ))}
@@ -219,7 +223,7 @@ export const ClientOrderCard = ({
                     <LineItem
                       key={`extra-${extra.id}`}
                       quantity={quantity}
-                      name={extra.name}
+                      name={itemLabel(extra)}
                       lineTotal={quantity * extra.price}
                     />
                   ))}

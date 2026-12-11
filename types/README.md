@@ -46,6 +46,8 @@ export type Item = {
   remaining: number;
   stock?: StockRef | null;
   units_per_pack?: number;
+  /** Borrado lógico: sigue visible en pedidos históricos, no en la toma. */
+  is_active?: boolean;
 };
 
 /** Agregado global del pedido (mayonesa, sal, hielo...). No tiene stock. */
@@ -54,6 +56,8 @@ export type Extra = {
   name: string;
   price: number;
   icon?: string;
+  /** Borrado lógico, igual que `Item.is_active`. */
+  is_active?: boolean;
 };
 
 export type Table = { number: number };
@@ -222,6 +226,10 @@ export type QuantityByExtra = Map<Extra, number>;
     built from separate fetches do not merge.
 13. **`Extra` has no `remaining`.** Extras are always available; the server type is a flat
     `{ id, name, price, icon? }` and `price = 0` means no charge.
+14. **`is_active` marks soft-deleted catalog items.** `false` means the item is no longer
+    offered for new orders but still appears on historical orders and in an order's edit
+    picker (rendered as "(eliminado)", increment disabled). It is optional so responses
+    cached before the backend added the column stay valid.
 
 ## Side Effects
 

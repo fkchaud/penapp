@@ -40,7 +40,7 @@ export default function AdminDrinks() {
 
   const refresh = async () => {
     try {
-      setDrinks((await api.getDrinks()) ?? []);
+      setDrinks((await api.getAllDrinks()) ?? []);
       setStocks((await api.getStocks()) ?? []);
     } catch (e) {
       console.error(e);
@@ -149,7 +149,21 @@ export default function AdminDrinks() {
     setMessage("");
     try {
       await api.deleteDrink(d.id);
-      setMessage(`Eliminada: ${d.name}`);
+      setMessage(`Desactivada: ${d.name}`);
+      refresh();
+    } catch (e: any) {
+      setMessage("Error: " + (e?.message ?? e));
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleReactivate = async (d: Item) => {
+    setLoading(true);
+    setMessage("");
+    try {
+      await api.setDrinkActive(d.id, true);
+      setMessage(`Reactivada: ${d.name}`);
       refresh();
     } catch (e: any) {
       setMessage("Error: " + (e?.message ?? e));
@@ -363,7 +377,10 @@ export default function AdminDrinks() {
                   minHeight: 90,
                 }}
               >
-                <Text style={{ fontWeight: "bold" }}>{d.name}</Text>
+                <Text style={{ fontWeight: "bold", color: d.is_active === false ? "#999" : undefined }}>
+                  {d.name}
+                  {d.is_active === false ? " (inactiva)" : ""}
+                </Text>
                 <Text style={{ fontSize: 13, color: "#555" }}>
                   ${d.price} - quedan {d.remaining} - pack x{d.units_per_pack}
                   {d.stock ? ` - stock: ${d.stock.name}` : ""}
@@ -372,9 +389,20 @@ export default function AdminDrinks() {
                   <Button mode="outlined" compact onPress={() => openEdit(d)} style={{ marginRight: 8 }}>
                     Editar
                   </Button>
-                  <Button mode="outlined" compact onPress={() => requestDelete(d)} disabled={loading}>
-                    Eliminar
-                  </Button>
+                  {d.is_active === false ? (
+                    <Button
+                      mode="contained"
+                      compact
+                      onPress={() => handleReactivate(d)}
+                      disabled={loading}
+                    >
+                      Reactivar
+                    </Button>
+                  ) : (
+                    <Button mode="outlined" compact onPress={() => requestDelete(d)} disabled={loading}>
+                      Desactivar
+                    </Button>
+                  )}
                 </View>
               </View>
             </View>
@@ -446,17 +474,19 @@ export default function AdminDrinks() {
               }}
             >
               <Text style={{ fontSize: 18, fontWeight: "bold", marginBottom: 8 }}>
-                Confirmar eliminación
+                Confirmar desactivación
               </Text>
               <Text style={{ marginBottom: 16 }}>
-                Se eliminará "{pendingDelete?.name}". Esta acción no se puede deshacer.
+                Se desactivará “{pendingDelete?.name}”. Deja de aparecer en la
+                toma de pedidos, pero los pedidos existentes la conservan.
+                Podés reactivarla desde esta lista.
               </Text>
               <View style={{ flexDirection: "row", justifyContent: "flex-end" }}>
                 <Button mode="outlined" onPress={() => setPendingDelete(null)} style={{ marginRight: 8 }}>
                   Cancelar
                 </Button>
                 <Button mode="contained" onPress={confirmDelete} loading={loading} disabled={loading}>
-                  Eliminar
+                  Desactivar
                 </Button>
               </View>
             </View>

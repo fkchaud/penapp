@@ -11,7 +11,7 @@ Parent: [../README.md](../README.md)
 | File | Export | Role |
 | --- | --- | --- |
 | `clientOrderStatus.ts` | `ClientStatusMeta`, `CLIENT_STATUS_META`, `CLIENT_ACTIVE_STATUSES`, `CLIENT_INACTIVE_STATUSES`, `CLIENT_PROGRESS_STEPS`, `clientProgressIndex` | Etiquetas, íconos, colores, mensajes, buckets y mapa de progreso por `OrderStatus`. |
-| `ClientOrderCard.tsx` | `ClientOrderCard`, `ClientOrderCardProps` | Tarjeta grande: número, mesa, último cambio, estado, progreso, callout, ítems con subtotal, comentario, total, pago y acciones `Editar`/`Cancelar` para `PLACED`. |
+| `ClientOrderCard.tsx` | `ClientOrderCard`, `ClientOrderCardProps` | Tarjeta grande: número, mesa, último cambio, estado, progreso, callout, ítems con subtotal (sufijo "(eliminado)" para ítems con borrado lógico), comentario, total, pago y acciones `Editar`/`Cancelar` para `PLACED`. |
 | `ClientOrderListing.tsx` | `ClientOrderListing`, `ClientOrderListingProps` | Query/polling, orden descendente, secciones “En curso”/“Anteriores”, estados de carga/error/vacío, pull-to-refresh y botón de refresco. |
 
 ## Interface

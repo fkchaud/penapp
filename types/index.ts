@@ -28,6 +28,8 @@ export type Item = {
   remaining: number;
   stock?: StockRef | null;
   units_per_pack?: number;
+  /** Borrado lógico: el ítem sigue visible en pedidos viejos, no en la toma. */
+  is_active?: boolean;
 };
 
 /** Agregado global del pedido (mayonesa, sal, hielo...). No tiene stock. */
@@ -36,6 +38,8 @@ export type Extra = {
   name: string;
   price: number;
   icon?: string;
+  /** Borrado lógico, igual que `Item.is_active`. */
+  is_active?: boolean;
 };
 
 /** Payload del formulario compartido (mozo, cliente y pedido manual). */

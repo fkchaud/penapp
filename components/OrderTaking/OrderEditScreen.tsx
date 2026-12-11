@@ -90,6 +90,21 @@ export const OrderEditScreen = ({
     {},
   );
 
+  // La lista del catálogo sólo trae ítems activos. En edición hay que
+  // conservar las líneas ya cargadas aunque su ítem esté con borrado lógico:
+  // se agregan desde el propio pedido y el picker las muestra "(eliminado)".
+  if (order) {
+    order.foods.forEach(({ food }) => {
+      if (!foods[food.id]) foods[food.id] = food;
+    });
+    order.drinks.forEach(({ drink }) => {
+      if (!drinks[drink.id]) drinks[drink.id] = drink;
+    });
+    (order.extras ?? []).forEach(({ extra }) => {
+      if (!extras[extra.id]) extras[extra.id] = extra;
+    });
+  }
+
   const invalidate = useCallback(() => {
     void queryClient.invalidateQueries({ queryKey });
     void queryClient.invalidateQueries({ queryKey: ["foods"] });

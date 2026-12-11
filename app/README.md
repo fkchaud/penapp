@@ -13,7 +13,7 @@ Route tree, root providers and shared runtime state for PeñApp (Expo Router v4,
 | `client/` | Cliente: hacer pedido, "Mis pedidos" y edición (rutas exclusivas). |
 | `cashier/` | Caja: "Aprobar pago" / "Rechazar" sobre pedidos `PLACED`. |
 | `chef/` | Cocina: iniciar preparación, marcar bebidas/comida listas, retirado. |
-| `admin/` | Alta de staff, comidas, bebidas y agregados (solo manager). |
+| `admin/` | Alta de staff, comidas, bebidas y agregados (solo manager). Los catálogos usan borrado lógico: "Desactivar" deja el ítem fuera de la toma de pedidos y "Reactivar" lo devuelve. |
 | `display.tsx` | Pantalla TV (solo manager). |
 | `logout.tsx` | Pantalla de confirmación previa al cierre de sesión de staff y de cliente; si es cliente muestra un cartel rojo en negrita advirtiendo que perderá sus pedidos. |
 
@@ -88,7 +88,7 @@ Los guards esperan `loading === false` antes de redirigir. El efecto de exclusiv
 
 ### React Query keys used in this tree
 
-- `["foods"]`, `["drinks"]`, `["extras"]` — catálogos (pedido manual, admin y, vía componentes compartidos, crear/editar pedido).
+- `["foods"]`, `["drinks"]`, `["extras"]` — catálogos activos (pedido manual y, vía componentes compartidos, crear/editar pedido). `admin/extras` usa `["extras", "admin"]` para traer también los inactivos sin contaminar la cache de la toma de pedidos.
 - `["orders", getOrderParams]` — listas (`OrderListing`).
 - `["order", id]` — edición de mozo; `["client_order", id]` — edición de cliente.
 - Root `QueryClient`: `staleTime: 1000 * 60 * 5`, `retry: 1`; sin `refetchInterval` global. `OrderListing` consulta cada 10 s solo mientras la pantalla está enfocada; las pantallas compartidas de pedido no usan `enabled: isFocused` (invalida catálogos al enfocarse).

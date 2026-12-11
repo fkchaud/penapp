@@ -73,6 +73,10 @@ showing the selected quantity; collapse is applied by rendering that section
 with `data: []`, so the header stays visible. All sections start expanded and
 collapse state is independent per section (no accordion).
 
+Items with `is_active === false` (borrado lógico) render `nombre (eliminado)`,
+hide price/stock, and cannot be incremented; `minus` stays enabled so an
+existing line can be reduced or removed.
+
 ### `ConfirmBottomBar` — props `ConfirmBottomBarProps`
 
 | Prop | Type | Required |
@@ -210,7 +214,9 @@ Buttons: `Anular pedido` (disabled while loading) and `No anular`.
   drinks (sold out when `remaining <= 0`; `plus` also blocked when
   `quantity + 1 > remaining`) and `false` for extras, which are always
   orderable. `minus` is disabled at quantity `0` or when the item is sold out,
-  so it no longer emits negative quantities.
+  so it no longer emits negative quantities. Soft-deleted items
+  (`is_active === false`) bypass the stock gate: `plus` is always disabled and
+  `minus` stays enabled even with `remaining === 0`.
 - **`ConfirmBottomBar` gates only `Continuar`.** `Continuar` is
   `disabled={!isEnabled}`; `Cancelar` is never disabled. The comment input is
   `multiline` with `maxLength={150}`, `blurOnSubmit`, and `returnKeyType="done"`.
@@ -229,9 +235,11 @@ Buttons: `Anular pedido` (disabled while loading) and `No anular`.
   prevents re-hydration on query refetches; items are looked up by id in the
   fetched `foods`/`drinks`/`extras` maps with the embedded
   `order.foods[].food` / `order.drinks[].drink` / `order.extras[].extra` as
-  fallback. `customerName` is hydrated from `order.customer_name` (previously
-  omitted, so edits dropped it), along with `order.table`, `order.comment`, and
-  `order.payment_type`.
+  fallback. The maps are seeded from the catalog (active only) and then merged
+  with the order's own lines, so a soft-deleted item still appears in the picker
+  as "(eliminado)" and is not dropped when saving. `customerName` is hydrated
+  from `order.customer_name` (previously omitted, so edits dropped it), along
+  with `order.table`, `order.comment`, and `order.payment_type`.
 - **`OrderEditScreen` reports non-editable orders once per id** via
   `reportedNotEditable`, then renders `null` when `canEdit(order)` is false.
   `Anular` opens `CancelOrderModal` only when `canCancel(order)` is true;
@@ -253,7 +261,8 @@ Buttons: `Anular pedido` (disabled while loading) and `No anular`.
 - `OrderEntryScreen`: HTTP `GET /api/foods/`, `/api/drinks/` and `/api/extras/`
   via `useApi().getFoods/getDrinks/getExtras` under React Query keys `["foods"]`,
   `["drinks"]` and `["extras"]`; invalidates all three on focus
-  (`useFocusEffect`) and after submit success/failure.
+  (`useFocusEffect`) and after submit success/failure. These endpoints return
+  only active items, so soft-deleted products never reach the create flow.
 - `OrderEntryScreen`: calls `submitOrder(draft, headers)` through a mutation and
   reports `{ orderId }` via `onPlaced`, or a string via `onError`; logs errors
   with `console.error`.

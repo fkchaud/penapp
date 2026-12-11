@@ -29,6 +29,10 @@ npx expo export -p web  # build de producción (sirve nginx)
 - **El rol viene del token**, no del body; `UserType` solo muestra/oculta pantallas.
 - **Stock por polling cada 10 s**, solo con la pantalla enfocada (el drawer mantiene pantallas montadas); no hay push.
 - **Mesas 101/102/103 son pseudo-mesas de voucher** (`Mozo`, `Art.`, `Semi.`).
+- **Borrado lógico de catálogo.** `DELETE` de comidas/bebidas/agregados sólo
+  pone `is_active=false`: la toma de pedidos usa las listas activas, los pedidos
+  históricos siguen mostrando la línea con "(eliminado)" y la edición conserva
+  la línea ya cargada (sin poder sumar más). No hay borrado físico.
 
 ## No tocar
 

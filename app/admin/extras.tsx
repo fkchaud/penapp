@@ -29,8 +29,10 @@ export default function AdminExtras() {
   const queryClient = useQueryClient();
 
   const { data: extrasData } = useQuery({
-    queryKey: ["extras"],
-    queryFn: api.getExtras,
+    // Clave separada del catálogo de toma de pedidos: acá se incluyen los
+    // ítems con borrado lógico para poder reactivarlos.
+    queryKey: ["extras", "admin"],
+    queryFn: api.getAllExtras,
   });
   const extras: Extra[] = extrasData ?? [];
 
@@ -118,7 +120,21 @@ export default function AdminExtras() {
     setMessage("");
     try {
       await api.deleteExtra(extra.id);
-      setMessage(`Eliminado: ${extra.name}`);
+      setMessage(`Desactivado: ${extra.name}`);
+      void refresh();
+    } catch (e: any) {
+      setMessage("Error: " + (e?.message ?? e));
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleReactivate = async (extra: Extra) => {
+    setLoading(true);
+    setMessage("");
+    try {
+      await api.setExtraActive(extra.id, true);
+      setMessage(`Reactivado: ${extra.name}`);
       void refresh();
     } catch (e: any) {
       setMessage("Error: " + (e?.message ?? e));
@@ -222,7 +238,10 @@ export default function AdminExtras() {
                   minHeight: 90,
                 }}
               >
-                <Text style={{ fontWeight: "bold" }}>{extra.name}</Text>
+                <Text style={{ fontWeight: "bold", color: extra.is_active === false ? "#999" : undefined }}>
+                  {extra.name}
+                  {extra.is_active === false ? " (inactivo)" : ""}
+                </Text>
                 <Text style={{ fontSize: 13, color: "#555" }}>
                   {extra.price > 0 ? `$${extra.price}` : "Sin cargo"}
                 </Text>
@@ -235,14 +254,25 @@ export default function AdminExtras() {
                   >
                     Editar
                   </Button>
-                  <Button
-                    mode="outlined"
-                    compact
-                    onPress={() => setPendingDelete(extra)}
-                    disabled={loading}
-                  >
-                    Eliminar
-                  </Button>
+                  {extra.is_active === false ? (
+                    <Button
+                      mode="contained"
+                      compact
+                      onPress={() => handleReactivate(extra)}
+                      disabled={loading}
+                    >
+                      Reactivar
+                    </Button>
+                  ) : (
+                    <Button
+                      mode="outlined"
+                      compact
+                      onPress={() => setPendingDelete(extra)}
+                      disabled={loading}
+                    >
+                      Desactivar
+                    </Button>
+                  )}
                 </View>
               </View>
             </View>
@@ -283,11 +313,12 @@ export default function AdminExtras() {
               }}
             >
               <Text style={{ fontSize: 18, fontWeight: "bold", marginBottom: 8 }}>
-                Confirmar eliminación
+                Confirmar desactivación
               </Text>
               <Text style={{ marginBottom: 16 }}>
-                Se eliminará “{pendingDelete?.name}”. Los pedidos ya cargados
-                conservan sus líneas. Esta acción no se puede deshacer.
+                Se desactivará “{pendingDelete?.name}”. Deja de aparecer en la
+                toma de pedidos, pero los pedidos existentes conservan sus
+                líneas. Podés reactivarlo desde esta lista.
               </Text>
               <View style={{ flexDirection: "row", justifyContent: "flex-end" }}>
                 <Button
@@ -303,7 +334,7 @@ export default function AdminExtras() {
                   loading={loading}
                   disabled={loading}
                 >
-                  Eliminar
+                  Desactivar
                 </Button>
               </View>
             </View>

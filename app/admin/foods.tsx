@@ -40,7 +40,7 @@ export default function AdminFoods() {
 
   const refresh = async () => {
     try {
-      setFoods((await api.getFoods()) ?? []);
+      setFoods((await api.getAllFoods()) ?? []);
       setStocks((await api.getStocks()) ?? []);
     } catch (e) {
       console.error(e);
@@ -150,7 +150,21 @@ export default function AdminFoods() {
     setMessage("");
     try {
       await api.deleteFood(f.id);
-      setMessage(`Eliminada: ${f.name}`);
+      setMessage(`Desactivada: ${f.name}`);
+      refresh();
+    } catch (e: any) {
+      setMessage("Error: " + (e?.message ?? e));
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleReactivate = async (f: Item) => {
+    setLoading(true);
+    setMessage("");
+    try {
+      await api.setFoodActive(f.id, true);
+      setMessage(`Reactivada: ${f.name}`);
       refresh();
     } catch (e: any) {
       setMessage("Error: " + (e?.message ?? e));
@@ -364,7 +378,10 @@ export default function AdminFoods() {
                   minHeight: 90,
                 }}
               >
-                <Text style={{ fontWeight: "bold" }}>{f.name}</Text>
+                <Text style={{ fontWeight: "bold", color: f.is_active === false ? "#999" : undefined }}>
+                  {f.name}
+                  {f.is_active === false ? " (inactiva)" : ""}
+                </Text>
                 <Text style={{ fontSize: 13, color: "#555" }}>
                   ${f.price} - quedan {f.remaining} - pack x{f.units_per_pack}
                   {f.stock ? ` - stock: ${f.stock.name}` : ""}
@@ -373,9 +390,20 @@ export default function AdminFoods() {
                   <Button mode="outlined" compact onPress={() => openEdit(f)} style={{ marginRight: 8 }}>
                     Editar
                   </Button>
-                  <Button mode="outlined" compact onPress={() => requestDelete(f)} disabled={loading}>
-                    Eliminar
-                  </Button>
+                  {f.is_active === false ? (
+                    <Button
+                      mode="contained"
+                      compact
+                      onPress={() => handleReactivate(f)}
+                      disabled={loading}
+                    >
+                      Reactivar
+                    </Button>
+                  ) : (
+                    <Button mode="outlined" compact onPress={() => requestDelete(f)} disabled={loading}>
+                      Desactivar
+                    </Button>
+                  )}
                 </View>
               </View>
             </View>
@@ -447,17 +475,19 @@ export default function AdminFoods() {
               }}
             >
               <Text style={{ fontSize: 18, fontWeight: "bold", marginBottom: 8 }}>
-                Confirmar eliminación
+                Confirmar desactivación
               </Text>
               <Text style={{ marginBottom: 16 }}>
-                Se eliminará "{pendingDelete?.name}". Esta acción no se puede deshacer.
+                Se desactivará “{pendingDelete?.name}”. Deja de aparecer en la
+                toma de pedidos, pero los pedidos existentes la conservan.
+                Podés reactivarla desde esta lista.
               </Text>
               <View style={{ flexDirection: "row", justifyContent: "flex-end" }}>
                 <Button mode="outlined" onPress={() => setPendingDelete(null)} style={{ marginRight: 8 }}>
                   Cancelar
                 </Button>
                 <Button mode="contained" onPress={confirmDelete} loading={loading} disabled={loading}>
-                  Eliminar
+                  Desactivar
                 </Button>
               </View>
             </View>

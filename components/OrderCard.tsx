@@ -81,9 +81,10 @@ export const OrderCard = ({
   className?: string;
   style?: ViewStyle;
 }) => {
+  const clientCtx = useContext(ClientContext);
+
   if (!order) return null;
 
-  const clientCtx = useContext(ClientContext);
   const statusLabel = StatusLabels[order.last_status.status];
   const paymentMethodIcon = PaymentMethodIcon[order.payment_type];
 
@@ -128,6 +129,7 @@ export const OrderCard = ({
           {order.foods.map((food) => (
             <Text key={food.food.id}>
               - {food.quantity}x {food.food.name}
+              {food.food.is_active === false ? " (eliminado)" : ""}
             </Text>
           ))}
         </View>
@@ -137,6 +139,7 @@ export const OrderCard = ({
           {order.drinks.map((drinks) => (
             <Text key={drinks.drink.id}>
               - {drinks.quantity}x {drinks.drink.name}
+              {drinks.drink.is_active === false ? " (eliminado)" : ""}
             </Text>
           ))}
         </View>
@@ -149,6 +152,7 @@ export const OrderCard = ({
             {(order.extras ?? []).map((extra) => (
               <Text key={extra.extra.id}>
                 - {extra.quantity}x {extra.extra.name}
+                {extra.extra.is_active === false ? " (eliminado)" : ""}
               </Text>
             ))}
           </View>

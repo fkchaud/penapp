@@ -409,6 +409,59 @@ export const useApi = () => {
   const getExtras = async (): Promise<Extra[]> =>
     getAny<Extra[]>(serviceUrl + "extras/");
 
+  /** Catálogo completo, incluidos los ítems con borrado lógico (panel admin). */
+  const getAllFoods = async (): Promise<Item[]> =>
+    getAny<Item[]>(serviceUrl + "foods/?include_inactive=1");
+
+  const getAllDrinks = async (): Promise<Item[]> =>
+    getAny<Item[]>(serviceUrl + "drinks/?include_inactive=1");
+
+  const getAllExtras = async (): Promise<Extra[]> =>
+    getAny<Extra[]>(serviceUrl + "extras/?include_inactive=1");
+
+  /** Reactiva un ítem con borrado lógico (`is_active=True`). */
+  const setFoodActive = async (id: number, isActive: boolean): Promise<Item> => {
+    const url = serviceUrl + `foods/${id}/`;
+    try {
+      const response = await axios.patch(url, { is_active: isActive });
+      return response.data;
+    } catch (error: any) {
+      console.error(error);
+      if (error.response?.data?.error) throw Error(error.response.data.error);
+      throw error;
+    }
+  };
+
+  const setDrinkActive = async (
+    id: number,
+    isActive: boolean,
+  ): Promise<Item> => {
+    const url = serviceUrl + `drinks/${id}/`;
+    try {
+      const response = await axios.patch(url, { is_active: isActive });
+      return response.data;
+    } catch (error: any) {
+      console.error(error);
+      if (error.response?.data?.error) throw Error(error.response.data.error);
+      throw error;
+    }
+  };
+
+  const setExtraActive = async (
+    id: number,
+    isActive: boolean,
+  ): Promise<Extra> => {
+    const url = serviceUrl + `extras/${id}/`;
+    try {
+      const response = await axios.patch(url, { is_active: isActive });
+      return response.data;
+    } catch (error: any) {
+      console.error(error);
+      if (error.response?.data?.error) throw Error(error.response.data.error);
+      throw error;
+    }
+  };
+
   const getOrders = async ({
     waiter,
     customer_id,
@@ -574,6 +627,12 @@ export const useApi = () => {
     getFoods,
     getDrinks,
     getExtras,
+    getAllFoods,
+    getAllDrinks,
+    getAllExtras,
+    setFoodActive,
+    setDrinkActive,
+    setExtraActive,
     getOrders,
     getOrder,
     getClientOrder,

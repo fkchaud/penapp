@@ -55,16 +55,19 @@ export const ConfirmOrderModal = ({
             {[...foodToOrder.entries()].map(([food, qty]) => (
               <Text key={food.id.toString()}>
                 {qty}x {food.name}
+                {food.is_active === false ? " (eliminado)" : ""}
               </Text>
             ))}
             {[...drinksToOrder.entries()].map(([drink, qty]) => (
               <Text key={drink.id.toString()}>
                 {qty}x {drink.name}
+                {drink.is_active === false ? " (eliminado)" : ""}
               </Text>
             ))}
             {[...extrasToOrder.entries()].map(([extra, qty]) => (
               <Text key={extra.id.toString()}>
                 {qty}x {extra.name}
+                {extra.is_active === false ? " (eliminado)" : ""}
                 {extra.price > 0 ? ` (+$${extra.price * qty})` : ""}
               </Text>
             ))}

@@ -101,6 +101,9 @@ export const useApi: () => {
   getFoods: () => Promise<Item[]>;
   getDrinks: () => Promise<Item[]>;
   getExtras: () => Promise<Extra[]>;
+  getAllFoods: () => Promise<Item[]>;
+  getAllDrinks: () => Promise<Item[]>;
+  getAllExtras: () => Promise<Extra[]>;
   getOrders: (params?: GetOrdersParams) => Promise<Order[]>;
   getOrder: (id: string | number) => Promise<Order>;
   getClientOrder: (id: string | number, customerId: string) => Promise<Order>;
@@ -116,16 +119,19 @@ export const useApi: () => {
   createFood: (data: CreateFoodRequest) => Promise<Item>;
   updateFood: (id: number, data: UpdateFoodRequest) => Promise<Item>;
   deleteFood: (id: number) => Promise<void>;
+  setFoodActive: (id: number, isActive: boolean) => Promise<Item>;
   bulkFoods: (items: FoodBulkItem[]) => Promise<BulkResponse>;
   // drinks (manager)
   createDrink: (data: CreateDrinkRequest) => Promise<Item>;
   updateDrink: (id: number, data: UpdateDrinkRequest) => Promise<Item>;
   deleteDrink: (id: number) => Promise<void>;
+  setDrinkActive: (id: number, isActive: boolean) => Promise<Item>;
   bulkDrinks: (items: DrinkBulkItem[]) => Promise<BulkResponse>;
   // extras (manager para escritura; lectura pública)
   createExtra: (data: CreateExtraRequest) => Promise<Extra>;
   updateExtra: (id: number, data: UpdateExtraRequest) => Promise<Extra>;
   deleteExtra: (id: number) => Promise<void>;
+  setExtraActive: (id: number, isActive: boolean) => Promise<Extra>;
   // orders
   placeOrder: (
     order: OrderToPlace,
@@ -156,9 +162,12 @@ Endpoint mapping (all relative, no origin, no axios instance):
 | `getStaff` | GET | `/api/staff/` | — | `response.data.results` |
 | `getStocks` | GET | `/api/stocks/` | — | `response.data.results` |
 | `getWaiters` | GET | `/api/waiters/` | — | `response.data.results` |
-| `getFoods` | GET | `/api/foods/` | — | `response.data.results` |
-| `getDrinks` | GET | `/api/drinks/` | — | `response.data.results` |
-| `getExtras` | GET | `/api/extras/` | — | `response.data.results` |
+| `getFoods` | GET | `/api/foods/` | — | `response.data.results` (sólo activos) |
+| `getDrinks` | GET | `/api/drinks/` | — | `response.data.results` (sólo activos) |
+| `getExtras` | GET | `/api/extras/` | — | `response.data.results` (sólo activos) |
+| `getAllFoods` | GET | `/api/foods/` | `?include_inactive=1` | `response.data.results` (incluye inactivos) |
+| `getAllDrinks` | GET | `/api/drinks/` | `?include_inactive=1` | `response.data.results` (incluye inactivos) |
+| `getAllExtras` | GET | `/api/extras/` | `?include_inactive=1` | `response.data.results` (incluye inactivos) |
 | `getOrders` | GET | `/api/orders/` | `?waiter=…`, `?customer_id=…`, and/or `?status=…` (URL-encoded, `&`-joined) | `response.data.results` |
 | `getOrder` | GET | `/api/orders/{id}/` | — | raw `response.data` (`followResults: false`) |
 | `getClientOrder` | GET | `/api/orders/{id}/?customer_id=…` | customer id in the query string | raw `response.data`; throws on failure |
@@ -169,15 +178,18 @@ Endpoint mapping (all relative, no origin, no axios instance):
 | `updateStock` | PATCH | `/api/stocks/{id}/` | `UpdateStockRequest` | raw `response.data` |
 | `createFood` | POST | `/api/foods/` | `CreateFoodRequest` | raw `response.data` |
 | `updateFood` | PUT | `/api/foods/{id}/` | `UpdateFoodRequest` | raw `response.data` |
-| `deleteFood` | DELETE | `/api/foods/{id}/` | — | `undefined` (204) |
+| `deleteFood` | DELETE | `/api/foods/{id}/` | — | `undefined` (204); **borrado lógico** (`is_active=False`) |
+| `setFoodActive` | PATCH | `/api/foods/{id}/` | `{ is_active }` | raw `response.data` (reactivación) |
 | `bulkFoods` | POST | `/api/foods/bulk/` | `{ items: FoodBulkItem[] }` | raw `response.data` (`BulkResponse`) |
 | `createDrink` | POST | `/api/drinks/` | `CreateDrinkRequest` | raw `response.data` |
 | `updateDrink` | PUT | `/api/drinks/{id}/` | `UpdateDrinkRequest` | raw `response.data` |
-| `deleteDrink` | DELETE | `/api/drinks/{id}/` | — | `undefined` (204) |
+| `deleteDrink` | DELETE | `/api/drinks/{id}/` | — | `undefined` (204); **borrado lógico** (`is_active=False`) |
+| `setDrinkActive` | PATCH | `/api/drinks/{id}/` | `{ is_active }` | raw `response.data` (reactivación) |
 | `bulkDrinks` | POST | `/api/drinks/bulk/` | `{ items: DrinkBulkItem[] }` | raw `response.data` (`BulkResponse`) |
 | `createExtra` | POST | `/api/extras/` | `CreateExtraRequest` | raw `response.data` |
 | `updateExtra` | PUT | `/api/extras/{id}/` | `UpdateExtraRequest` | raw `response.data` |
-| `deleteExtra` | DELETE | `/api/extras/{id}/` | — | `undefined` (204) |
+| `deleteExtra` | DELETE | `/api/extras/{id}/` | — | `undefined` (204); **borrado lógico** (`is_active=False`) |
+| `setExtraActive` | PATCH | `/api/extras/{id}/` | `{ is_active }` | raw `response.data` (reactivación) |
 | `placeOrder` | POST | `/api/place_order/` | `OrderToPlace` | raw `response.data` (`{ orderId, orderNumber }`) |
 | `updateOrder` | PUT | `/api/orders/{orderId}/` | `OrderToPlace` | raw `response.data` (serialized `Order`, not paginated) |
 | `updateOrderStatus` | POST | `/api/orders/{orderId}/update_status` | `{ status, order_number?, are_food_ready?, are_drinks_ready? }` | raw `response.data`; throws on failure |
@@ -316,9 +328,10 @@ export function useColorScheme(): 'light';            // web (always)
    missing result as a failure (typically `?? []`). `getClientOrder` is the exception: it
    throws like a write method.
 4. **Write errors are split by method.** `login`, `createStaff`, `bulkStaff`, `createStock`,
-   `updateStock`, `createFood`, `updateFood`, `deleteFood`, `bulkFoods`, `createDrink`,
-   `updateDrink`, `deleteDrink`, `bulkDrinks`, `createExtra`, `updateExtra`, `deleteExtra`,
-   `placeOrder`, `updateOrder`, `updateOrderStatus`, `getClientOrder`, and
+   `updateStock`, `createFood`, `updateFood`, `deleteFood`, `setFoodActive`, `bulkFoods`,
+   `createDrink`, `updateDrink`, `deleteDrink`, `setDrinkActive`, `bulkDrinks`, `createExtra`,
+   `updateExtra`, `deleteExtra`, `setExtraActive`, `placeOrder`, `updateOrder`,
+   `updateOrderStatus`, `getClientOrder`, and
    `cancelClientOrder` log and then throw `Error(error.response.data.error)` when the server
    sent a JSON `error` field, else rethrow the original error. `updateWaiter` swallows all
    errors (resolves to `undefined`); callers cannot observe failure except through
@@ -376,8 +389,9 @@ export function useColorScheme(): 'light';            // web (always)
 - Performs HTTP requests via `axios` on relative `/api/` paths when hook methods are invoked.
 - Emits `console.error` on every caught request failure (all methods).
 - Throws on failure for `login`, `createStaff`, `bulkStaff`, `createStock`, `updateStock`,
-  `createFood`, `updateFood`, `deleteFood`, `bulkFoods`, `createDrink`, `updateDrink`,
-  `deleteDrink`, `bulkDrinks`, `placeOrder`, `updateOrder`, `updateOrderStatus`,
+  `createFood`, `updateFood`, `deleteFood`, `setFoodActive`, `bulkFoods`, `createDrink`,
+  `updateDrink`, `deleteDrink`, `setDrinkActive`, `bulkDrinks`, `createExtra`, `updateExtra`,
+  `deleteExtra`, `setExtraActive`, `placeOrder`, `updateOrder`, `updateOrderStatus`,
   `getClientOrder`, and `cancelClientOrder`, preferring the server's JSON `error` field when
   present. `updateWaiter` and the `getAny`-based GETs swallow all errors (resolve to
   `undefined`).
