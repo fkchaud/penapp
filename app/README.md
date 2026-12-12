@@ -13,7 +13,7 @@ Route tree, root providers and shared runtime state for PeñApp (Expo Router v4,
 | `client/` | Cliente: hacer pedido, "Mis pedidos" y edición (rutas exclusivas). |
 | `cashier/` | Caja: "Aprobar pago" / "Rechazar" sobre pedidos `PLACED`. |
 | `chef/` | Cocina: iniciar preparación, marcar bebidas/comida listas, retirado. |
-| `admin/` | Alta de staff, comidas, bebidas y agregados (solo manager). Los catálogos usan borrado lógico: "Desactivar" deja el ítem fuera de la toma de pedidos y "Reactivar" lo devuelve. |
+| `admin/` | Alta de staff, comidas, bebidas y agregados (solo manager). Los catálogos usan borrado lógico: "Desactivar" deja el ítem fuera de la toma de pedidos y "Reactivar" lo devuelve. El índice (`admin/index`) incluye "Limpiar todos los pedidos" (pedidos de prueba): confirmación con el conteo cargado y, al confirmar, `POST /api/orders/clear_all/`; no toca catálogo ni stock. |
 | `display.tsx` | Pantalla TV (solo manager). |
 | `logout.tsx` | Pantalla de confirmación previa al cierre de sesión de staff y de cliente; si es cliente muestra un cartel rojo en negrita advirtiendo que perderá sus pedidos. |
 
@@ -89,13 +89,13 @@ Los guards esperan `loading === false` antes de redirigir. El efecto de exclusiv
 ### React Query keys used in this tree
 
 - `["foods"]`, `["drinks"]`, `["extras"]` — catálogos activos (pedido manual y, vía componentes compartidos, crear/editar pedido). `admin/extras` usa `["extras", "admin"]` para traer también los inactivos sin contaminar la cache de la toma de pedidos.
-- `["orders", getOrderParams]` — listas (`OrderListing`).
+- `["orders", getOrderParams]` — listas (`OrderListing`); `["orders", "admin-count"]` — conteo de pedidos cargados en el índice de Admin (se invalida con el prefijo `["orders"]` tras limpiar).
 - `["order", id]` — edición de mozo; `["client_order", id]` — edición de cliente.
 - Root `QueryClient`: `staleTime: 1000 * 60 * 5`, `retry: 1`; sin `refetchInterval` global. `OrderListing` consulta cada 10 s solo mientras la pantalla está enfocada; las pantallas compartidas de pedido no usan `enabled: isFocused` (invalida catálogos al enfocarse).
 
 ### API endpoints reached from this subtree
 
-`GET /api/staff/`, `POST /api/auth/login/`, `GET /api/waiters/`, `GET /api/foods/`, `GET /api/drinks/`, `GET /api/extras/`, `GET /api/orders/` (+ `?waiter=`, `?customer_id=`, `?status=`), `GET /api/orders/<id>/`, `GET /api/orders/<id>/?customer_id=`, `POST /api/place_order/`, `PUT /api/orders/<id>/`, `POST /api/orders/<id>/cancel/`, `POST /api/orders/<id>/update_status`.
+`GET /api/staff/`, `POST /api/auth/login/`, `GET /api/waiters/`, `GET /api/foods/`, `GET /api/drinks/`, `GET /api/extras/`, `GET /api/orders/` (+ `?waiter=`, `?customer_id=`, `?status=`), `GET /api/orders/<id>/`, `GET /api/orders/<id>/?customer_id=`, `POST /api/place_order/`, `PUT /api/orders/<id>/`, `POST /api/orders/<id>/cancel/`, `POST /api/orders/<id>/update_status`, `POST /api/orders/clear_all/` (solo manager, desde Admin).
 
 `Idempotency-Key` lo envían `placeOrder`, `updateOrder` (PUT) y `cancelClientOrder` (POST `/cancel/`). Los botones de estado de `OrderListing` no envían esa cabecera.
 

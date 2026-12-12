@@ -92,6 +92,14 @@ export type DrinkBulkItem = FoodBulkItem;
 export interface CreateExtraRequest { name: string; price: number; icon?: string }
 export type UpdateExtraRequest = CreateExtraRequest;
 export interface PlaceOrderResponse { orderId: number; orderNumber: string }
+/** Respuesta de POST /api/orders/clear_all/ (solo manager): filas borradas por tabla. */
+export interface ClearOrdersResponse {
+  orders: number;
+  ordered_food: number;
+  ordered_drinks: number;
+  ordered_extras: number;
+  order_status_changes: number;
+}
 
 export const useApi: () => {
   // lectura
@@ -151,6 +159,8 @@ export const useApi: () => {
     customerId: string,
     headers?: Record<string, string>,
   ) => Promise<Order>;
+  // orders (manager): limpia todos los pedidos de prueba (no toca catálogo ni stock)
+  clearAllOrders: () => Promise<ClearOrdersResponse>;
   updateWaiter: (waiter: Waiter) => Promise<Waiter | undefined>;
 };
 ```
@@ -194,6 +204,7 @@ Endpoint mapping (all relative, no origin, no axios instance):
 | `updateOrder` | PUT | `/api/orders/{orderId}/` | `OrderToPlace` | raw `response.data` (serialized `Order`, not paginated) |
 | `updateOrderStatus` | POST | `/api/orders/{orderId}/update_status` | `{ status, order_number?, are_food_ready?, are_drinks_ready? }` | raw `response.data`; throws on failure |
 | `cancelClientOrder` | POST | `/api/orders/{id}/cancel/` | `{ customer_id }`, plus caller headers | raw `response.data`; throws on failure |
+| `clearAllOrders` | POST | `/api/orders/clear_all/` | `{}` (solo manager) | raw `response.data` (`ClearOrdersResponse`); throws on failure (incl. `detail` de DRF en `error.response.data.detail`) |
 | `updateWaiter` | PATCH | `/api/waiters/{name}/` | `{ name }` | raw `response.data`; `undefined` on 208 empty body |
 
 `updateOrderStatus` uses the internal, non-exported interface
@@ -331,9 +342,10 @@ export function useColorScheme(): 'light';            // web (always)
    `updateStock`, `createFood`, `updateFood`, `deleteFood`, `setFoodActive`, `bulkFoods`,
    `createDrink`, `updateDrink`, `deleteDrink`, `setDrinkActive`, `bulkDrinks`, `createExtra`,
    `updateExtra`, `deleteExtra`, `setExtraActive`, `placeOrder`, `updateOrder`,
-   `updateOrderStatus`, `getClientOrder`, and
+   `updateOrderStatus`, `getClientOrder`, `clearAllOrders`, and
    `cancelClientOrder` log and then throw `Error(error.response.data.error)` when the server
-   sent a JSON `error` field, else rethrow the original error. `updateWaiter` swallows all
+   sent a JSON `error` field, else rethrow the original error (`clearAllOrders`
+   also surfaces DRF's `detail` field). `updateWaiter` swallows all
    errors (resolves to `undefined`); callers cannot observe failure except through
    `console.error`.
 5. **`getOrders` filter serialization.** Up to three filters are supported: `waiter`,
@@ -392,8 +404,8 @@ export function useColorScheme(): 'light';            // web (always)
   `createFood`, `updateFood`, `deleteFood`, `setFoodActive`, `bulkFoods`, `createDrink`,
   `updateDrink`, `deleteDrink`, `setDrinkActive`, `bulkDrinks`, `createExtra`, `updateExtra`,
   `deleteExtra`, `setExtraActive`, `placeOrder`, `updateOrder`, `updateOrderStatus`,
-  `getClientOrder`, and `cancelClientOrder`, preferring the server's JSON `error` field when
-  present. `updateWaiter` and the `getAny`-based GETs swallow all errors (resolve to
+  `getClientOrder`, `clearAllOrders`, and `cancelClientOrder`, preferring the server's JSON
+  `error` field when present (`clearAllOrders` also surfaces `detail`). `updateWaiter` and the `getAny`-based GETs swallow all errors (resolve to
   `undefined`).
 - `useApi` performs no state, storage, cookie, or cache writes and owns no mutable state;
   `useIdemKey` mutates a ref, `useOrderForm` uses local React state,

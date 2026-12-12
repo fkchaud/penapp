@@ -167,6 +167,15 @@ export interface PlaceOrderResponse {
   orderNumber: string;
 }
 
+/** Respuesta de POST /api/orders/clear_all/ (solo manager): filas borradas por tabla. */
+export interface ClearOrdersResponse {
+  orders: number;
+  ordered_food: number;
+  ordered_drinks: number;
+  ordered_extras: number;
+  order_status_changes: number;
+}
+
 export const useApi = () => {
   const serviceUrl = "/api/";
 
@@ -591,6 +600,27 @@ export const useApi = () => {
     }
   };
 
+  /**
+   * POST /api/orders/clear_all/ — borra todos los pedidos con sus líneas e
+   * historial (solo manager). No toca el catálogo ni el stock.
+   */
+  const clearAllOrders = async (): Promise<ClearOrdersResponse> => {
+    const url = serviceUrl + "orders/clear_all/";
+    try {
+      const response = await axios.post(url, {});
+      return response.data;
+    } catch (error: any) {
+      console.error(error);
+      if (error.response?.data?.error) {
+        throw Error(error.response.data.error);
+      }
+      if (error.response?.data?.detail) {
+        throw Error(error.response.data.detail);
+      }
+      throw error;
+    }
+  };
+
   const updateWaiter = async ({
     name,
   }: Waiter): Promise<Waiter | undefined> => {
@@ -640,6 +670,7 @@ export const useApi = () => {
     placeOrder,
     updateOrder,
     updateOrderStatus,
+    clearAllOrders,
     updateWaiter,
   };
 };
