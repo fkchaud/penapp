@@ -112,7 +112,7 @@ const ChefOrders = () => {
         />,
       );
     }
-    if (order.last_status.status == "PICKED_UP") {
+    if (order.last_status.status != "DELIVERED") {
       actions.push(
         <ActionButton
           key="delivered"

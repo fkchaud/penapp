@@ -34,24 +34,27 @@ Parent: [app](../README.md)
 - `POST /api/orders/<id>/update_status` via `useApi().updateOrderStatus(apiParams)` with bodies:
   - `{ orderId, orderStatus, areDrinksReady: true }`
   - `{ orderId, orderStatus, areFoodReady: true }`
+  - `{ orderId, orderStatus: "PREPARING" }`
   - `{ orderId, orderStatus: "PICKED_UP" }`
+  - `{ orderId, orderStatus: "DELIVERED" }`
 - No `Idempotency-Key` header is passed.
 
 ## Invariants
 
-- Status buckets are exact: active `["PLACED", "ACCEPTED", "PREPARING", "PREPARED"]`, inactive `["PICKED_UP", "DELIVERED"]`. `REJECTED` and `CANCELED` belong to neither bucket and are filtered out entirely.
-- `PLACED` is in the active bucket but produces no actions: readiness actions require `last_status.status` of `"ACCEPTED"` or `"PREPARING"`.
+- Status buckets are exact: active `["ACCEPTED", "PREPARING", "PREPARED", "PICKED_UP"]`, inactive `["DELIVERED"]`. `PLACED`, `REJECTED` and `CANCELED` belong to neither bucket and are filtered out entirely.
+- Readiness actions require `last_status.status` of `"ACCEPTED"` or `"PREPARING"`; `"Iniciar preparación"` requires `"ACCEPTED"`.
 - "Bebidas listas" is offered only while `!order.are_drinks_ready`; its target status is `"PREPARED"` when `are_food_ready` is already true, otherwise `"PREPARING"`.
 - "Comida lista" is offered only while `!order.are_food_ready`; its target status is `"PREPARED"` when `are_drinks_ready` is already true, otherwise `"PREPARING"`.
-- "Retirado por el mozo" is offered when `last_status.status == "PREPARED"` and targets `"PICKED_UP"`.
-- Readiness actions call `onActionRefresh(order)`, which invalidates `["orders"]` but keeps the modal open so the other readiness button can be pressed. The pickup action calls `onActionClose`, which clears the selection and invalidates.
+- "Retirado" is offered when `last_status.status == "PREPARED"` and targets `"PICKED_UP"`.
+- "Entregado" is offered whenever `last_status.status != "DELIVERED"` (i.e. from `ACCEPTED`, `PREPARING`, `PREPARED` or `PICKED_UP` on this board) and targets `"DELIVERED"` directly, skipping any intermediate states; the backend `update_order_status` does not validate transitions.
+- Readiness actions call `onActionRefresh(order)`, which invalidates `["orders"]` but keeps the modal open so the other readiness button can be pressed. The pickup and delivered actions call `onActionClose`, which clears the selection and invalidates.
 - Failures still call `onFinishAction`; `ActionButton` disables and shows loading while pending.
 - The screen adds an "Agregar pedido" button (`beforeComponent`) that navigates to `/add_manual_order`.
 - Orders are not scoped to a waiter; the whole order table is fetched.
 
 ## Side Effects
 
-- HTTP: `GET /api/orders/` (10 s polling while focused; none on blur); `POST /api/orders/<id>/update_status` on each readiness/pickup action.
+- HTTP: `GET /api/orders/` (10 s polling while focused; none on blur); `POST /api/orders/<id>/update_status` on each readiness/pickup/delivered action.
 - Cache: `["orders"]` invalidation via `OrderListing` (focus and actions).
 - Storage: none.
 - Navigation: `router.navigate("/add_manual_order")`.
